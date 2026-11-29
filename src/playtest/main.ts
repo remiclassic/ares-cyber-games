@@ -410,6 +410,7 @@ const GAMES: readonly Entry[] = [
   {
     v2: true,
     page: "phishing-v2.html",
+    video: "videos/phishing-speed-drill-v2.mp4",
     title: "Phishing Speed Drill v2",
     tagline: "The Payroll Request · Quarter-End Close",
     origin: "Phishing Speed Drill",
@@ -420,6 +421,7 @@ const GAMES: readonly Entry[] = [
   {
     v2: true,
     page: "network-defense-v2.html",
+    video: "videos/network-defense-v2.mp4",
     title: "Network Defense v2",
     tagline: "Contain the Breach",
     origin: "Network Defense",

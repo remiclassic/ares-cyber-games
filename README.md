@@ -35,13 +35,14 @@ Page: `phishing-v2.html`. Code: `src/phishing-v2/` (`sim/drill.ts` rules and sco
 
 **Scoring** (`sim/drill.ts`): 100 for the best response, +20 per relevant cue (up to two), a streak bonus for evidenced correct decisions, and up to +20 for speed after a correct decision only. A trusted check on a message that was already settled scores 40; checking through the sender scores 30 if the sender was genuine and 0 if not. Tested on both scenarios and eight seeds: reporting, allowing or verifying everything (by any route) stays under 60% of a perfect run.
 
+**Video:** `public/videos/phishing-speed-drill-v2.mp4`, recorded with `python tools/record_videos.py http://127.0.0.1:5180 phishing-speed-drill-v2`.
+
 **Integration:** the same `ares:practice:*` messages, with one activity id per scenario: `ares-phishing-speed-drill/the-payroll-request/v0.2` and `ares-phishing-speed-drill/quarter-end-close/v0.2`. Each decision in the result now carries `route` (how it was verified) and `inspected`, and the score carries the four habits.
 
 **Still open**
 
 - SME review of every message, cue and verify option, and of the "channel you already hold" wording.
 - Learner playtest: do beginners understand the three ways to verify without a hint, and does the habit debrief change the second run?
-- No how-to-play video yet (`tools/record_videos.py` has no entry for it).
 - On a phone the top bar is compact and the Inspector sits below the message; this has been checked at 375px wide but not on a real device.
 - The effects were checked in headless Chrome at desktop and phone sizes. The sounds have not been listened to, and nothing has been tried on a real phone.
 
@@ -59,6 +60,8 @@ Page: `network-defense-v2.html`. Code: `src/network-defense-v2/` (`sim/` engine,
 
 **Scoring** (`sim/scoring.ts`): 40% service, 40% security, 20% action-point efficiency, over all waves. Reasoning checkpoints and the fits/breaks judgments are recorded separately as learning evidence. Tested on eight seeds: the reference plan scores 100%; blanket denial, doing nothing, and segmenting everything off cannot earn the best result; a Gateway rule naming the kiosk does not stop it; the wide boundary does not stop it; the patch cable lets it back in.
 
+**Video:** `public/videos/network-defense-v2.mp4`, recorded with `python tools/record_videos.py http://127.0.0.1:5180 network-defense-v2`.
+
 **Integration:** the same `ares:practice:*` messages, activity id `ares-network-defense/contain-the-breach/v0.2`. `learningEvidence` has the two checkpoints and a new `judgments` field; `finalChallenge` is always `null` (v2 has no final challenge).
 
 **Still open**
@@ -68,7 +71,7 @@ Page: `network-defense-v2.html`. Code: `src/network-defense-v2/` (`sim/` engine,
 - On a 1280×800 screen the board is small between the top bar and the action cards; it grows with the window.
 - On a phone the top bar takes most of the first screen before the board.
 - The wave runs on animation frames, as v1 does, so it pauses while its tab is in the background.
-- No how-to-play video yet. The intro and mission screens are placeholders.
+- The intro and mission screens are placeholders.
 - The sounds have not been listened to, and nothing has been tried on a real phone.
 
 ---

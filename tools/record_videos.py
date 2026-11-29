@@ -1405,6 +1405,176 @@ def incident_comms(d: Director) -> None:
     d.title("Incident Comms", "Your turn", "2 incidents · 8–10 minutes · open comms.html", 3.5)
 
 
+def caption_top(d: Director, top: int, left: str = "50%") -> None:
+    """The v2 games keep their actions along the bottom edge, so their captions sit near the top."""
+    d.page.evaluate(
+        "([top, left]) => { const c = document.getElementById('__cap'); if (c) { c.style.bottom = 'auto'; c.style.top = top + 'px'; c.style.left = left; } }",
+        [top, left],
+    )
+
+
+def phishing_drill_v2(d: Director) -> None:
+    p = d.page
+    p.goto(f"{BASE}/phishing-v2.html")
+    d.title("Project Ares · How to play", "Phishing Speed Drill v2", "Inspect · Decide · Verify")
+    caption_top(d, 20)
+    d.say("Two scenarios. <b>Quarter-End Close</b> puts you on the finance desk, with email, text messages and chat.", 3.5)
+    d.click("[data-start=quarter-end-close]", 1)
+    d.say("A short walkthrough opens first. You can reopen it at any time from <b>How to play</b>.", 2.5)
+    d.start_game(1.4)
+    caption_top(d, 84)
+    d.say("Messages arrive in the <b>inbox</b> on the left. The first is a text message, and it is guided and untimed.", 3.5)
+    d.click("#p2-stage .p2-hot[data-cue=sender]", 1.4)
+    d.say("<b>Select anything in the message to inspect it.</b> The Inspector shows plain facts, never a verdict: this number is not in the staff directory.", 4.5)
+    d.click("[data-inspect=request]", 1.4)
+    d.say("Each row in the <b>Inspector</b> is a cue. This one: six gift cards, bought on the company card, codes sent by text.", 4)
+    d.click("[data-evidence=sender]", 0.9)
+    d.click("[data-evidence=request]", 1.2)
+    d.say("Pick up to <b>two cues as evidence</b>. They land in the slots above the three responses.", 3.5)
+    d.point(".p2-verdict.report", 0.5)
+    d.say("Then respond: <b>Report phishing</b>, <b>Mark safe</b> or <b>Verify first</b>.", 2.5)
+    d.click(".p2-verdict.report", 2.4)
+    d.say("The call is stamped on the message, every cue is marked, and the points fly to your score. <b>Evidence only counts on a correct call.</b>", 4.5)
+    d.click("[data-do=next]", 1.6)
+    d.say("Next: a bank notice by email. The clock is running now, for a <b>small speed bonus</b> that only a correct call can earn.", 3.5)
+    d.click("#p2-stage .p2-hot[data-cue=link]", 1.2)
+    d.say("The link goes to the bank <b>on file</b>, and so does the sender. Mail about money is not suspicious for that reason alone.", 4)
+    d.click("[data-evidence=link]", 0.8)
+    d.click(".p2-verdict.safe", 2.6)
+    d.click("[data-do=next]", 1.6)
+    d.say("Now the CFO asks for an urgent payment to a new payee. Her address is genuine, so <b>the message alone cannot settle it</b>.", 4.5)
+    d.click("[data-inspect=request]", 1)
+    d.click("[data-inspect=context]", 1.2)
+    d.click("[data-evidence=request]", 0.6)
+    d.click("[data-evidence=context]", 0.8)
+    d.click(".p2-verdict.verify", 1.4)
+    d.say("<b>Verify first</b> asks how you will check. A reply, or a number the message gives you, only reaches whoever sent it.", 4.5)
+    d.point("[data-route=trusted]", 0.6)
+    d.say("Only a channel Acme <b>already holds</b> counts: here, her desk line from the directory.", 3)
+    d.click("[data-route=trusted]", 3.2)
+    d.say("The check comes back: she sent nothing. Her mailbox had been taken over, and no payment moved.", 4)
+    d.click("[data-do=next]", 1.4)
+    d.say("Six more messages follow, on all three channels. Watch what happens when a check goes through the sender.", 2.5)
+    plan = {
+        "Direct message from IT Support Desk": "r",
+        "#finance-close: checklist due Thursday": "s",
+        "Text from 55011": "s",
+        "Year-end audit: bank confirmation needed": "r",
+        "Text from 555-0163": "v:trusted",
+        "RE: Invoice 4502, updated remittance details": "v:inMessage",
+    }
+    # Played at speed from the keyboard, so the video gets to the debrief.
+    for step in range(6):
+        move = plan[d.text("#p2-subject")]
+        p.locator("#p2-stage .p2-hot[data-cue=sender]").first.click()
+        p.locator("[data-evidence=sender]").first.click()
+        d.wait(0.35)
+        if move.startswith("v:"):
+            p.keyboard.press("v")
+            d.wait(0.6)
+            if move == "v:inMessage":
+                d.click(f"[data-route={move[2:]}]", 2.4)
+                d.say("<b>You asked the sender.</b> The number in the signature reached whoever wrote the message, so it scores nothing.", 4)
+            else:
+                p.locator(f"[data-route={move[2:]}]").click()
+                d.wait(2.3)
+        else:
+            p.keyboard.press(move)
+            d.wait(1.1)
+        if step < 5:
+            p.keyboard.press("n")
+            d.wait(0.9)
+    d.click("[data-do=next]", 3)
+    caption_top(d, 20)
+    d.say("The debrief scores <b>four habits</b>: read the real address, check where it leads, verify on a trusted channel, don't let tone decide.", 5)
+    d.point(".p2-focus", 0.5)
+    d.say("It ends with <b>one thing to work on</b>. Reporting, allowing or verifying everything stays under 60% of a perfect run.", 4.5)
+    d.say("")
+    d.title("Phishing Speed Drill v2", "Your turn", "2 scenarios · about 4 minutes each · open phishing-v2.html", 3.5)
+
+
+def network_defense_v2(d: Director) -> None:
+    p = d.page
+
+    def wave(caption: str) -> None:
+        """Launch, narrate while the traffic runs, then wait for the result dialog."""
+        d.click("[data-action=launch]", 0.6)
+        d.say(caption)
+        p.wait_for_selector("#modal-root .modal", timeout=45000)
+        d.wait(1.2)
+
+    def close_dialog(after: float = 1.2) -> None:
+        d.click("#modal-root .actions .btn.primary", after)
+
+    # The game's own "faster waves" setting keeps the video short.
+    p.add_init_script("localStorage.setItem('ares-nd:settings', JSON.stringify({ sound: true, reducedMotion: false, largeText: false, fast: true }))")
+    p.goto(f"{BASE}/network-defense-v2.html")
+    d.title("Project Ares · How to play", "Network Defense v2", "Contain the Breach")
+    caption_top(d, 20)
+    d.say("Three rounds: <b>scope a rule</b>, <b>draw a segment</b>, then <b>recover</b> without opening a way around it.", 3.5)
+    d.click("#course .btn.primary", 1)
+    d.start_game(1.5)
+    caption_top(d, 118, "38%")
+    d.point(".beacon", 0.5)
+    d.say("The board shows the problem where it is: the Gateway still has a <b>legacy rule that allows everything</b>.", 4)
+    d.click("[data-inspect=outsider]", 1.4)
+    d.say("<b>Inspect</b> costs action points and reveals evidence, never a verdict. This host is on no list and is trying the admin console.", 4.5)
+    d.click("[data-assess=violates]", 1)
+    d.say("You judge it against the policy. Your judgment colours its requests on the board.", 3)
+    d.click("[data-action=rule]", 1.2)
+    p.locator("#panel [data-rule-field=source]").select_option("outsider")
+    d.wait(0.7)
+    p.locator("#panel [data-rule-field=service]").select_option("admin")
+    d.wait(0.9)
+    d.say("Write a <b>narrow Gateway rule</b>. <b>Matches</b> lists the traffic it would catch: the host, and not the supplier.", 4.5)
+    d.click("#panel .btn.primary", 1.2)
+    wave("Launch the wave. The host is stopped at the Gateway; approved invoices still reach Finance.")
+    d.say("Every wave ends with what happened and why. <b>Blocking everything</b> would have stopped the supplier too.", 4)
+    close_dialog()
+    close_dialog(1.4)
+    d.say("Round 2: a <b>kiosk inside the network</b> starts reaching Finance. It never crosses the Gateway, so no Gateway rule can see it.", 5)
+    d.click("[data-action=segment]", 1.2)
+    p.hover("#panel [data-boundary=finance-office]", force=True)
+    d.wait(0.4)
+    d.say("A <b>segment</b> is a boundary inside the network. Hover an option to preview its fence before you spend anything.", 4.5)
+    d.click("#panel [data-boundary=finance]", 0.9)
+    d.click("#panel [data-cross=supplier]", 0.5)
+    d.click("#panel [data-cross=clerk]", 0.9)
+    d.say("Put the boundary around <b>Finance only</b>, then tick what may cross: the supplier and the Finance clerk. Not the kiosk.", 4.5)
+    d.click("#panel [data-save-segment]", 1.6)
+    wave("The kiosk is now stopped at the segment gate, while approved work crosses.")
+    d.say("<b>Breach contained.</b> Draw the boundary too wide and the kiosk sits inside it with Finance, unchecked.", 4)
+    close_dialog(1.4)
+    d.say("A <b>reasoning checkpoint</b> follows. It is recorded as learning evidence and never changes your score.", 3.5)
+    d.click("#modal-root .modal-body button >> text=never crosses the Gateway", 2.2)
+    close_dialog()
+    close_dialog(1.6)
+    d.say("Round 3: the <b>Core–Finance link has failed</b>. Finance is cut off until another route carries the traffic.", 4)
+    d.click("[data-action=route]", 1.2)
+    p.hover("#panel [data-candidate=patch]", force=True)
+    d.wait(0.4)
+    d.say("Two routes. The <b>patch cable</b> is cheaper, but it plugs straight into Finance and goes around your segment.", 4.5)
+    p.hover("#panel [data-candidate=relay]", force=True)
+    d.wait(0.4)
+    d.say("The <b>relay route</b> enters Finance at a segment gate, so the same crossing rules still apply.", 3.5)
+    d.click("#panel [data-build=relay]", 1.8)
+    wave("Finance is back online, and the kiosk is still stopped at the gate.")
+    d.say("Availability restored without weakening the control. <b>Every wave counts</b> in the score, including replays after a setback.", 4.5)
+    close_dialog(1.4)
+    d.click("#modal-root .modal-body button >> text=Limiting what a device", 2.2)
+    close_dialog(2.5)
+    caption_top(d, 20, "50%")
+    d.say("The debrief: <b>service</b>, <b>security</b> and <b>efficiency</b>, then one card per round with what you did and what happened.", 5)
+    d.click("[data-replay] >> nth=1", 1)
+    d.say("Press <b>Replay</b> on any wave to watch it again on a small board.", 4.5)
+    d.say("")
+    d.title("Network Defense v2", "Your turn", "3 rounds · about 5 minutes · open network-defense-v2.html", 3.5)
+
+
+# Encoder quality per game (lower is better and larger). The v2 pages have large glowing
+# gradients that cost a lot of bitrate at the default.
+CRF = {"phishing-speed-drill-v2": "30", "network-defense-v2": "30"}
+
 GAMES = {
     "pattern-patrol": pattern_patrol,
     "port-authority": port_authority,
@@ -1414,6 +1584,8 @@ GAMES = {
     "blind-spots": blind_spots,
     "network-defense": network_defense,
     "phishing-speed-drill": phishing_drill,
+    "phishing-speed-drill-v2": phishing_drill_v2,
+    "network-defense-v2": network_defense_v2,
     "incident-triage": incident_triage,
     "privilege-path": privilege_path,
     "soc-dashboard": soc_dashboard,
@@ -1462,7 +1634,7 @@ def main() -> None:
                 context.close()
             target = OUT / f"{name}.mp4"
             subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-c:v", "libx264", "-preset", "slow", "-crf", "22", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)],
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-c:v", "libx264", "-preset", "slow", "-crf", CRF.get(name, "22"), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)],
                 check=True,
             )
             print(f"wrote {target}")
