@@ -32,7 +32,7 @@ export type GameCallbacks = Readonly<{
 }>;
 
 export const VERDICT_LABEL: Record<Verdict, string> = { report: "Report phishing", safe: "Mark safe", verify: "Verify first" };
-export const CHANNEL_LABEL: Record<Channel, string> = { email: "Email", sms: "Text message", chat: "Relay chat" };
+export const CHANNEL_LABEL: Record<Channel, string> = { email: "Email", sms: "Text message", chat: "Teams chat" };
 export const CHANNEL_ICON: Record<Channel, IconName> = { email: "mail", sms: "sms", chat: "chat" };
 export const QUALITY_ICON: Record<Quality, IconName> = { correct: "check", partial: "minus", wrong: "cross" };
 export const FLAG_LABEL: Record<CueFlag, string> = { suspicious: "Suspicious", matches: "Matches", policy: "Needs a check", weak: "Weak alone" };
@@ -327,11 +327,11 @@ export class GameController {
         </div>`;
     }
     if (m.channel === "chat") {
-      const badge = m.external ? `<span class="p2-badge ext">External</span>` : `<span class="p2-badge org">Acme</span>`;
+      const badge = m.external ? `<span class="p2-badge ext">External</span>` : `<span class="p2-badge org">${esc(state.scenario.org)}</span>`;
       return `
         <h2 id="p2-subject" class="sr-only" tabindex="-1">${esc(m.subject)}</h2>
         <div class="p2-chat">
-          <div class="p2-chat-bar"><b>${icon("chat")}Relay</b><span>${esc(m.brand.tag)}</span></div>
+          <div class="p2-chat-bar"><b>${icon("chat")}${esc(state.scenario.chatName)}</b><span>${esc(m.brand.tag)}</span></div>
           <div class="p2-chat-body">
             ${avatar}
             <div class="p2-chat-col">
@@ -420,7 +420,7 @@ export class GameController {
       </div>`;
     const body =
       state.tab === "reference"
-        ? `<p class="p2-hint">What Acme has on file. Compare the message with it.</p>${state.scenario.reference.map((s) => `<div class="p2-ref"><h3>${esc(s.title)}</h3><ul>${s.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}`
+        ? `<p class="p2-hint">What ${esc(state.scenario.org)} has on file. Compare the message with it.</p>${state.scenario.reference.map((s) => `<div class="p2-ref"><h3>${esc(s.title)}</h3><ul>${s.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}`
         : `<p class="p2-hint">${decision ? "What each cue showed, and how your evidence held up." : `Inspect cues, then pick up to ${MAX_EVIDENCE} that support your decision.`}</p>
            <ul class="p2-cues ${fresh || decision ? "stagger" : ""}">${this.message.cues.map((c, i) => this.cueHtml(c, i)).join("")}</ul>`;
     panel.innerHTML = `${tabs}<div class="p2-tabpanel" id="p2-tabpanel" role="tabpanel" aria-labelledby="p2-tab-${state.tab}">${body}</div>`;

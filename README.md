@@ -4,7 +4,7 @@ Twenty-two short, browser-based cyber security practices for adult learners, eac
 
 **Live site:** https://remiclassic.github.io/ares-cyber-games/ (the front page is the playtest hub).
 
-All content is fictional and draft, pending subject-matter-expert review. Each game is a static page built with Vite and TypeScript; there is no server.
+All content is draft, pending subject-matter-expert review. It is fictional, with one exception: Phishing Speed Drill v2 names real companies (see its section). Each game is a static page built with Vite and TypeScript; there is no server.
 
 ```bash
 npm install
@@ -25,10 +25,12 @@ Second versions of two core practices, on their own pages so the originals stay 
 
 Page: `phishing-v2.html`. Code: `src/phishing-v2/` (`sim/drill.ts` rules and scoring, `data/` the two scenarios, `ui/` screens, `host.ts`). Tests: `tests/phishing-v2.test.ts`.
 
+**Real companies.** Unlike every other practice here, this one is set at Circadence (`circadence.com`) and names real, everyday companies (Microsoft, DocuSign, PayPal, Amazon, Zoom, Verizon, Chase, Dell, Deloitte), because fictional brands made it too easy. The company names and their official domains are real; the people, amounts, phone numbers (555-01xx) and every look-alike domain are invented, and no logos are used. The page says so, and that none of the companies is affiliated with it. Each scenario lists its `officialDomains`, and the tests fail if a sender or link marked genuine is not on that list or one marked suspicious is. Brand use, the Circadence staff names and the currency of each official domain need sign-off: see [docs/SME_REVIEW_V2.md](docs/SME_REVIEW_V2.md).
+
 **What changed from v1**
 
 - **Verify first asks how.** After choosing Verify first the learner picks one of three ways to check: a channel Acme already holds, a reply to the message, or the contact details the message gives. Only the trusted channel earns full credit; a short "checking" beat then shows what came back. The three options are shuffled per message and seed.
-- **A second scenario, Quarter-End Close:** nine messages aimed at finance and executive targets across email, text messages and Relay (a fictional workplace chat). Scenario 1 is v1's eight messages in the new presentation.
+- **Two new scenarios, built to be hard.** *Monday Inbox*: eight emails, including a Microsoft security alert that looks like a phish and is real, a DocuSign envelope on `.net`, a real PayPal email carrying a scammer's invoice, and `arnazon.com`. *Quarter-End Close*: nine messages for finance and executive targets across email, text messages and Microsoft Teams, including a look-alike that differs by one letter you cannot see (`deIoitte.com`).
 - **Feedback at the cue:** after a decision the sender, links and attachments are marked in the message itself, and the exact characters that differ in a look-alike address are highlighted in the Inspector.
 - **Debrief by habit:** four habits (read the real address, check where it leads, verify on a trusted channel, don't let tone decide), each with a meter and one line of advice, then one thing to work on next. The per-message review is collapsed underneath.
 - **Game feel:** messages slide in, a scan sweeps an inspected cue, evidence flies to its slot, the verdict lands as a stamp, points fly to the score, and the streak heats up. All of it is off under reduced motion, and none of it carries meaning alone.
@@ -37,11 +39,12 @@ Page: `phishing-v2.html`. Code: `src/phishing-v2/` (`sim/drill.ts` rules and sco
 
 **Video:** `public/videos/phishing-speed-drill-v2.mp4`, recorded with `python tools/record_videos.py http://127.0.0.1:5180 phishing-speed-drill-v2`.
 
-**Integration:** the same `ares:practice:*` messages, with one activity id per scenario: `ares-phishing-speed-drill/the-payroll-request/v0.2` and `ares-phishing-speed-drill/quarter-end-close/v0.2`. Each decision in the result now carries `route` (how it was verified) and `inspected`, and the score carries the four habits.
+**Integration:** the same `ares:practice:*` messages, with one activity id per scenario: `ares-phishing-speed-drill/monday-inbox/v0.2` and `ares-phishing-speed-drill/quarter-end-close/v0.2`. Each decision in the result now carries `route` (how it was verified) and `inspected`, and the score carries the four habits.
 
 **Still open**
 
-- SME review of every message, cue and verify option, and of the "channel you already hold" wording.
+- Sign-off on naming real companies and on Circadence's own domain and invented staff, then SME review of every message, cue and verify option. The official domains must be re-checked before release.
+- The look-alike domains were invented and have not been checked against domain registrations.
 - Learner playtest: do beginners understand the three ways to verify without a hint, and does the habit debrief change the second run?
 - On a phone the top bar is compact and the Inspector sits below the message; this has been checked at 375px wide but not on a real device.
 - The effects were checked in headless Chrome at desktop and phone sizes. The sounds have not been listened to, and nothing has been tried on a real phone.

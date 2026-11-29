@@ -1,6 +1,6 @@
-// Types for Phishing Speed Drill v2. The message and cue shapes extend v1's so the v1 scenario
-// can be replayed in the v2 shell; v2 adds the channel a message arrived on and the
-// "how will you verify?" choice.
+// Types for Phishing Speed Drill v2. The message and cue shapes follow v1's; v2 adds the
+// channel a message arrived on, the "how will you verify?" choice, and the real organization
+// and official domains a scenario is set in.
 
 export type Verdict = "report" | "safe" | "verify";
 
@@ -84,9 +84,17 @@ export type Scenario = Readonly<{
   kicker: string;
   blurb: string;
   inbox: string;
+  // The learner's employer, as shown in the interface ("What Circadence has on file").
+  org: string;
+  // The workplace chat tool the "chat" channel stands for.
+  chatName: string;
   channels: readonly Channel[];
   brief: string;
   reference: readonly Readonly<{ title: string; items: readonly string[] }>[];
+  // Registrable domains (the last two labels) that really belong to the organizations in this
+  // scenario. A sender marked "matches" must be on this list and one marked "suspicious" must
+  // not be; the tests check both, so a look-alike can never be authored as genuine.
+  officialDomains: readonly string[];
   messages: readonly Message[];
 }>;
 

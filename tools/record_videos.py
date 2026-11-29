@@ -1418,7 +1418,7 @@ def phishing_drill_v2(d: Director) -> None:
     p.goto(f"{BASE}/phishing-v2.html")
     d.title("Project Ares · How to play", "Phishing Speed Drill v2", "Inspect · Decide · Verify")
     caption_top(d, 20)
-    d.say("Two scenarios. <b>Quarter-End Close</b> puts you on the finance desk, with email, text messages and chat.", 3.5)
+    d.say("Two scenarios, with real everyday companies. <b>Quarter-End Close</b> puts you on the finance desk at Circadence: email, texts and Teams.", 3.5)
     d.click("[data-start=quarter-end-close]", 1)
     d.say("A short walkthrough opens first. You can reopen it at any time from <b>How to play</b>.", 2.5)
     d.start_game(1.4)
@@ -1427,7 +1427,7 @@ def phishing_drill_v2(d: Director) -> None:
     d.click("#p2-stage .p2-hot[data-cue=sender]", 1.4)
     d.say("<b>Select anything in the message to inspect it.</b> The Inspector shows plain facts, never a verdict: this number is not in the staff directory.", 4.5)
     d.click("[data-inspect=request]", 1.4)
-    d.say("Each row in the <b>Inspector</b> is a cue. This one: six gift cards, bought on the company card, codes sent by text.", 4)
+    d.say("Each row in the <b>Inspector</b> is a cue. This one: six Apple gift cards, bought on the company card, codes sent by text.", 4)
     d.click("[data-evidence=sender]", 0.9)
     d.click("[data-evidence=request]", 1.2)
     d.say("Pick up to <b>two cues as evidence</b>. They land in the slots above the three responses.", 3.5)
@@ -1438,7 +1438,7 @@ def phishing_drill_v2(d: Director) -> None:
     d.click("[data-do=next]", 1.6)
     d.say("Next: a bank notice by email. The clock is running now, for a <b>small speed bonus</b> that only a correct call can earn.", 3.5)
     d.click("#p2-stage .p2-hot[data-cue=link]", 1.2)
-    d.say("The link goes to the bank <b>on file</b>, and so does the sender. Mail about money is not suspicious for that reason alone.", 4)
+    d.say("The link ends in <b>chase.com</b>, and so does the sender. Mail about money is not suspicious for that reason alone.", 4)
     d.click("[data-evidence=link]", 0.8)
     d.click(".p2-verdict.safe", 2.6)
     d.click("[data-do=next]", 1.6)
@@ -1450,15 +1450,15 @@ def phishing_drill_v2(d: Director) -> None:
     d.click(".p2-verdict.verify", 1.4)
     d.say("<b>Verify first</b> asks how you will check. A reply, or a number the message gives you, only reaches whoever sent it.", 4.5)
     d.point("[data-route=trusted]", 0.6)
-    d.say("Only a channel Acme <b>already holds</b> counts: here, her desk line from the directory.", 3)
+    d.say("Only a channel Circadence <b>already holds</b> counts: here, her desk line from the directory.", 3)
     d.click("[data-route=trusted]", 3.2)
     d.say("The check comes back: she sent nothing. Her mailbox had been taken over, and no payment moved.", 4)
     d.click("[data-do=next]", 1.4)
     d.say("Six more messages follow, on all three channels. Watch what happens when a check goes through the sender.", 2.5)
     plan = {
         "Direct message from IT Support Desk": "r",
-        "#finance-close: checklist due Thursday": "s",
-        "Text from 55011": "s",
+        "Quarter-End Close channel: checklist due Thursday": "s",
+        "Text from 28107": "s",
         "Year-end audit: bank confirmation needed": "r",
         "Text from 555-0163": "v:trusted",
         "RE: Invoice 4502, updated remittance details": "v:inMessage",
@@ -1572,7 +1572,7 @@ def network_defense_v2(d: Director) -> None:
 
 
 # Encoder quality per game (lower is better and larger). The v2 pages have large glowing
-# gradients that cost a lot of bitrate at the default.
+# gradients that cost a lot of bitrate at the default. Clean b-roll for the trailer keeps 22.
 CRF = {"phishing-speed-drill-v2": "30", "network-defense-v2": "30"}
 
 GAMES = {
@@ -1634,7 +1634,7 @@ def main() -> None:
                 context.close()
             target = OUT / f"{name}.mp4"
             subprocess.run(
-                ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-c:v", "libx264", "-preset", "slow", "-crf", CRF.get(name, "22"), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)],
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-c:v", "libx264", "-preset", "slow", "-crf", "22" if CLEAN else CRF.get(name, "22"), "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)],
                 check=True,
             )
             print(f"wrote {target}")

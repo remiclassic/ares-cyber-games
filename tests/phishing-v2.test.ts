@@ -83,17 +83,55 @@ describe.each(SCENARIOS.map((s) => [s.title, s] as const))("content: %s", (_titl
     }
   });
 
-  it("uses only reserved .example domains and 555-01xx phone numbers", () => {
-    const text = JSON.stringify(scenario);
-    const hosts = [...text.matchAll(/@([a-z0-9.-]+[a-z0-9])/gi), ...text.matchAll(/https?:\/\/([a-z0-9.-]+[a-z0-9])/gi)].map((match) => match[1]);
-    expect(hosts.length).toBeGreaterThan(5);
-    for (const host of hosts) expect(host.endsWith(".example"), host).toBe(true);
-    expect(text).not.toMatch(/\b[a-z0-9-]+\.(com|net|org|io|co|uk|biz|info)\b/i);
-    for (const match of text.matchAll(/\b555-(\d{4})\b/g)) expect(match[1].startsWith("01"), match[0]).toBe(true);
+  // The scenarios name real companies. These checks keep that honest: a sender or link the
+  // game calls genuine must sit on a domain the scenario lists as official, and one it calls
+  // suspicious must not.
+  const registrable = (host: string) => host.toLowerCase().replace(/[^a-z0-9.-].*$/, "").split(".").slice(-2).join(".");
+  const official = (host: string) => scenario.officialDomains.includes(registrable(host));
+  const hostOf = (text: string) => text.match(/@([A-Za-z0-9.-]+\.[A-Za-z]{2,})/)?.[1] ?? text.match(/https?:\/\/([A-Za-z0-9.-]+\.[A-Za-z]{2,})/)?.[1];
+
+  it("never authors a look-alike as genuine, or an official domain as a look-alike", () => {
+    let checked = 0;
     for (const m of scenario.messages) {
-      if (m.channel !== "sms") expect(m.fromAddress.endsWith(".example"), m.id).toBe(true);
-      expect(allText(m)).not.toMatch(/\+\d{6,}/);
+      const sender = m.cues.find((c) => c.id === "sender")!;
+      const host = hostOf(`@${m.fromAddress.split("@")[1] ?? ""}`);
+      if (host && sender.flag === "matches") expect(official(host), `${m.id}: ${host} should be official`).toBe(true);
+      if (host && sender.flag === "suspicious") expect(official(host), `${m.id}: ${host} should not be official`).toBe(false);
+      if (host && sender.flag !== "weak") checked += 1;
+      const link = m.cues.find((c) => c.kind === "link");
+      const goes = link?.facts.find((f) => f.startsWith("Goes to:"));
+      const linkHost = goes ? hostOf(goes) : undefined;
+      if (link && linkHost && link.flag === "matches") expect(official(linkHost), `${m.id}: link ${linkHost}`).toBe(true);
+      if (link && linkHost && link.flag === "suspicious") expect(official(linkHost), `${m.id}: link ${linkHost}`).toBe(false);
+      // Internal mail really is on the organization's own domain.
+      if (!m.external && m.channel !== "sms") expect(registrable(m.fromAddress.split("@")[1]), m.id).toBe(scenario.officialDomains[0]);
     }
+    expect(checked).toBeGreaterThanOrEqual(3);
+  });
+
+  it("is set in a real organization, with no placeholder names left", () => {
+    const text = JSON.stringify(scenario);
+    expect(scenario.org.length).toBeGreaterThan(2);
+    expect(scenario.inbox.endsWith(`@${scenario.officialDomains[0]}`)).toBe(true);
+    expect(text).not.toMatch(/\bacme\b/i);
+    expect(text).not.toMatch(/\.example\b/);
+  });
+
+  it("keeps every phone number in the fictional 555-01xx range", () => {
+    const text = JSON.stringify(scenario);
+    const numbers = [...text.matchAll(/\b555-(\d{4})\b/g)];
+    expect(numbers.length).toBeGreaterThan(2);
+    for (const match of numbers) expect(match[1].startsWith("01"), match[0]).toBe(true);
+    for (const m of scenario.messages) expect(allText(m)).not.toMatch(/\+\d{6,}/);
+    // No full ten-digit phone numbers that could belong to someone.
+    expect(text).not.toMatch(/\b\(?\d{3}\)?[ -]\d{3}-\d{4}\b/);
+  });
+
+  it("makes the hard cases hard: genuine mail that looks wrong, and fakes on a genuine sender", () => {
+    // At least one genuine message whose tone points the wrong way.
+    expect(scenario.messages.some((m) => m.category === "legit" && m.toneTrap)).toBe(true);
+    // At least one malicious message whose sender address cannot expose it.
+    expect(scenario.messages.some((m) => isMalicious(m) && m.cues.find((c) => c.id === "sender")!.strength === "weak")).toBe(true);
   });
 });
 

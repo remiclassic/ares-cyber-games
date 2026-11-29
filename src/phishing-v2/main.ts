@@ -56,7 +56,7 @@ function tutorialPages(retry: boolean): TutorialPage[] {
         <p class="tut-lead"><strong>${scenario.messages.length} messages</strong> arrive by ${channelText}, in ${batches.length} batches of ${batches.join(", ")}. For each one:</p>
         <ol class="tut-moves">
           <li><span><b>Inspect it</b>: who sent it, where its links and attachments really lead, what it asks for.</span></li>
-          <li><span><b>Compare it</b> with what Acme has on file: its people, numbers, suppliers and policy.</span></li>
+          <li><span><b>Compare it</b> with what ${esc(scenario.org)} has on file: its people, numbers, official domains and policy.</span></li>
           <li><span><b>Respond</b>: report it, mark it safe, or verify it first, and choose how you will check.</span></li>
         </ol>
         <p class="tut-note">${icon("target")}<span>The first message is guided and untimed. After that, each message has a ${PAR_SECONDS}-second clock for a small speed bonus. Nothing happens when it runs out.</span></p>`,
@@ -67,7 +67,7 @@ function tutorialPages(retry: boolean): TutorialPage[] {
         <div class="tut-legend">
           <div><span class="tut-ico box">${icon("mail")}</span><span><b>Inbox (left)</b>Messages that have arrived, with the channel each came in on and how each finished one went.</span></div>
           <div><span class="tut-ico box">${icon("doc")}</span><span><b>Message (middle)</b>The open message. The sender, links, buttons and attachments can all be selected to inspect them.</span></div>
-          <div><span class="tut-ico box">${icon("search")}</span><span><b>Inspector (right)</b>One row per cue. Inspected cues show plain facts. The <em>On file</em> tab lists what Acme already knows.</span></div>
+          <div><span class="tut-ico box">${icon("search")}</span><span><b>Inspector (right)</b>One row per cue. Inspected cues show plain facts. The <em>On file</em> tab lists what ${esc(scenario.org)} already knows, including each company’s official domains.</span></div>
           <div><span class="tut-ico box">${icon("star")}</span><span><b>Top bar</b>Message number, the clock and its speed bonus, your streak and your score.</span></div>
         </div>
         <p class="tut-note">${icon("chevron")}<span>The bar under the top bar always says what to do next.</span></p>`,
@@ -85,11 +85,11 @@ function tutorialPages(retry: boolean): TutorialPage[] {
     {
       title: "Three responses",
       body: `
-        <p>Pick the response the evidence supports. (Made-up messages, not ones from the drill.)</p>
+        <p>Pick the response the evidence supports. (Examples, not messages from the drill.)</p>
         <div class="tut-ex">
-          <div class="row"><span class="tag hot">Report phishing</span><span class="then">The evidence shows it is malicious. Say a "delivery fee" notice from <b>quickship-parcels.example</b> links to <b>quickship-pay.example</b>, and Acme has no such supplier.</span></div>
-          <div class="row"><span class="tag ok">Mark safe</span><span class="then">The evidence shows it is genuine. Say a canteen menu from an <b>@acme.example</b> address links to <b>intranet.acme.example</b> and asks for nothing.</span></div>
-          <div class="row"><span class="tag">Verify first</span><span class="then">The message alone cannot settle it, and acting on it if it were fake would do real harm. Then the check has to go through a channel Acme <b>already holds</b>.</span></div>
+          <div class="row"><span class="tag hot">Report phishing</span><span class="then">The evidence shows it is malicious. Say a FedEx “delivery fee” notice comes from <b>fedex-redelivery.co</b>: read from the right, that is not fedex.com.</span></div>
+          <div class="row"><span class="tag ok">Mark safe</span><span class="then">The evidence shows it is genuine. Say a calendar invite comes from a colleague’s <b>@circadence.com</b> address and asks for nothing. Real mail can still look odd or sound urgent.</span></div>
+          <div class="row"><span class="tag">Verify first</span><span class="then">The message alone cannot settle it, and acting on it if it were fake would do real harm. Then the check has to go through a channel ${esc(scenario.org)} <b>already holds</b>.</span></div>
         </div>
         <p class="tut-note">${icon("phone")}<span>A reply, or a phone number the message gives you, reaches whoever sent the message. It cannot tell you who that is.</span></p>`,
     },
@@ -192,9 +192,10 @@ function renderIntro(): void {
     <div class="course-body p2-intro">
       <div class="crumbs">Practice · version 2 · about 4 minutes per scenario</div>
       <h1 id="intro-title" tabindex="-1">Phishing Speed Drill</h1>
-      <p class="p2-intro-lead">Messages arrive by email, text and chat. Inspect each one, back your call with evidence, and when a request needs checking, choose a channel that can actually tell you who is asking.</p>
+      <p class="p2-intro-lead">Mail, texts and Teams messages from the companies you deal with every day. Some of the fakes are nearly perfect, and some of the real ones look fake. Inspect each one, back your call with evidence, and when a request needs checking, choose a channel that can actually tell you who is asking.</p>
       <div class="p2-cards">${cards}</div>
-      <p class="p2-muted">A short “How to play” opens when you start, and the first message of each scenario is guided and untimed. Everything here is fictional.</p>
+      <p class="p2-muted">A short “How to play” opens when you start, and the first message of each scenario is guided and untimed.</p>
+      <p class="p2-muted">Training simulation. Company names are real so the practice matches a real inbox; none of those companies is affiliated with or endorses it. The people, amounts, phone numbers and look-alike domains are invented.</p>
     </div>`;
   $("#intro")
     .querySelectorAll<HTMLElement>("[data-start]")

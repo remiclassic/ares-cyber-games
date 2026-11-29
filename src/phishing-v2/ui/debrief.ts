@@ -29,7 +29,7 @@ const HABIT: Record<HabitId, { title: string; icon: IconName; advice: string; go
     title: "Verify on a channel you already trust",
     icon: "phone",
     advice: "When a request moves money or data, check it on a number or address you already held. A reply, or contact details the message supplies, only reach whoever sent it.",
-    good: "Every check you made went through a channel Acme already holds.",
+    good: "Every check you made went through a channel the company already holds.",
   },
   tone: {
     title: "Don't let tone decide",
@@ -148,7 +148,7 @@ export function renderDebrief(
         ${actions.other ? `<button class="btn" id="p2-other">Play “${esc(actions.otherTitle)}”</button>` : ""}
         <button class="btn ghost" id="p2-home">All scenarios</button>
       </div>
-      <p class="p2-muted">Each run reorders the later batches and the three ways to verify. All content is fictional and draft, pending SME review.</p>
+      <p class="p2-muted">Each run reorders the later batches and the three ways to verify. This is a training simulation: the company names are real, but none of those companies is affiliated with it, and the people, amounts, phone numbers and look-alike domains are invented. Draft content, pending SME review.</p>
     </div>`;
 
   root.querySelector("#p2-retry")!.addEventListener("click", actions.retry);
