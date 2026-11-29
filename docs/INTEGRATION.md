@@ -34,6 +34,17 @@ type PracticeResult = {
 
 Completion means the learner reached the debrief. Mastery is **not** derived from the score. The shell decides what to do with `learningEvidence` once SMEs agree on criteria.
 
+## Version 2 practices
+
+The two v2 practices post the same four messages with new activity ids:
+
+| Practice | `activityId` | Differences in the `completed` payload |
+|---|---|---|
+| Phishing Speed Drill v2 | `ares-phishing-speed-drill/the-payroll-request/v0.2`, `ares-phishing-speed-drill/quarter-end-close/v0.2` | Same shape as the v1 drill (`score`, `decisions`). Each decision adds `route` (`trusted`, `reply`, `inMessage` or `null`) and `inspected`; `score` adds `untrustedChecks`, `habits` and `focus`. |
+| Network Defense v2 | `ares-network-defense/contain-the-breach/v0.2` | `learningEvidence.checkpoints` uses the keys `gateway-reason` and `segment-purpose`, `learningEvidence.judgments` is new, and `finalChallenge` is always `null`. |
+
+Standalone, they save the last result under `ares-psd2:lastResult:<scenario>` and `ares-nd2:lastResult`.
+
 ## Standalone mode
 
 When not embedded, the mock host saves the last result to `localStorage` (`ares-nd:lastResult`) and shows mock course and mission screens.

@@ -17,6 +17,62 @@ npm run build      # static site in dist/
 
 ---
 
+# Version 2: Phishing Speed Drill and Network Defense
+
+Second versions of two core practices, on their own pages so the originals stay as they are. Both are on the hub under **Version 2**. SME sheet: [docs/SME_REVIEW_V2.md](docs/SME_REVIEW_V2.md).
+
+## Phishing Speed Drill v2
+
+Page: `phishing-v2.html`. Code: `src/phishing-v2/` (`sim/drill.ts` rules and scoring, `data/` the two scenarios, `ui/` screens, `host.ts`). Tests: `tests/phishing-v2.test.ts`.
+
+**What changed from v1**
+
+- **Verify first asks how.** After choosing Verify first the learner picks one of three ways to check: a channel Acme already holds, a reply to the message, or the contact details the message gives. Only the trusted channel earns full credit; a short "checking" beat then shows what came back. The three options are shuffled per message and seed.
+- **A second scenario, Quarter-End Close:** nine messages aimed at finance and executive targets across email, text messages and Relay (a fictional workplace chat). Scenario 1 is v1's eight messages in the new presentation.
+- **Feedback at the cue:** after a decision the sender, links and attachments are marked in the message itself, and the exact characters that differ in a look-alike address are highlighted in the Inspector.
+- **Debrief by habit:** four habits (read the real address, check where it leads, verify on a trusted channel, don't let tone decide), each with a meter and one line of advice, then one thing to work on next. The per-message review is collapsed underneath.
+- **Game feel:** messages slide in, a scan sweeps an inspected cue, evidence flies to its slot, the verdict lands as a stamp, points fly to the score, and the streak heats up. All of it is off under reduced motion, and none of it carries meaning alone.
+
+**Scoring** (`sim/drill.ts`): 100 for the best response, +20 per relevant cue (up to two), a streak bonus for evidenced correct decisions, and up to +20 for speed after a correct decision only. A trusted check on a message that was already settled scores 40; checking through the sender scores 30 if the sender was genuine and 0 if not. Tested on both scenarios and eight seeds: reporting, allowing or verifying everything (by any route) stays under 60% of a perfect run.
+
+**Integration:** the same `ares:practice:*` messages, with one activity id per scenario: `ares-phishing-speed-drill/the-payroll-request/v0.2` and `ares-phishing-speed-drill/quarter-end-close/v0.2`. Each decision in the result now carries `route` (how it was verified) and `inspected`, and the score carries the four habits.
+
+**Still open**
+
+- SME review of every message, cue and verify option, and of the "channel you already hold" wording.
+- Learner playtest: do beginners understand the three ways to verify without a hint, and does the habit debrief change the second run?
+- No how-to-play video yet (`tools/record_videos.py` has no entry for it).
+- On a phone the top bar is compact and the Inspector sits below the message; this has been checked at 375px wide but not on a real device.
+- The effects were checked in headless Chrome at desktop and phone sizes. The sounds have not been listened to, and nothing has been tried on a real phone.
+
+## Network Defense v2: Contain the Breach
+
+Page: `network-defense-v2.html`. Code: `src/network-defense-v2/` (`sim/` engine, policy, explanations and scoring; `data/scenario.ts`; `render/renderer.ts`; `ui/`; `host.ts`). Tests: `tests/network-defense-v2.test.ts`. It has its own simulation and renderer, because v1's are tied to v1's board.
+
+**What changed from v1**
+
+- **Segmentation**, the objective v1 listed as not covered. Three rounds: scope a Gateway rule against an outside host; draw a segment around Finance and choose what may cross, because a compromised kiosk inside the network never passes the Gateway; then recover from a failed link, where the cheaper patch cable goes around the segment and the relay route does not.
+- **First action without coach marks.** The board shows the problem where it is (a pulsing marker with a short label), the useful action card is ringed, locked cards say when they unlock, and hovering a boundary or route option previews it on the board before any points are spent. The rule builder lists which of the round's traffic a draft rule matches.
+- **A debrief that reads as a timeline.** Three score bars with their raw counts, then one card per round: what you did, what happened, and what would have worked, with a Replay button per wave that re-runs it on a small board.
+- **Every wave counts.** A request that got through in a failed wave stays in the score, so replaying a round does not erase it.
+- **Game feel:** tokens with trails, a shield flash where a request is stopped, a breach flash and shake when a prohibited request lands, links that draw in, a fence that rises, and sparks on the failed link.
+
+**Scoring** (`sim/scoring.ts`): 40% service, 40% security, 20% action-point efficiency, over all waves. Reasoning checkpoints and the fits/breaks judgments are recorded separately as learning evidence. Tested on eight seeds: the reference plan scores 100%; blanket denial, doing nothing, and segmenting everything off cannot earn the best result; a Gateway rule naming the kiosk does not stop it; the wide boundary does not stop it; the patch cable lets it back in.
+
+**Integration:** the same `ares:practice:*` messages, activity id `ares-network-defense/contain-the-breach/v0.2`. `learningEvidence` has the two checkpoints and a new `judgments` field; `finalChallenge` is always `null` (v2 has no final challenge).
+
+**Still open**
+
+- SME review, in particular the segment model (one allow list per boundary) and the patch cable as a stand-in for a bypass.
+- Learner playtest of the first action, which is the open acceptance criterion from v1.
+- On a 1280×800 screen the board is small between the top bar and the action cards; it grows with the window.
+- On a phone the top bar takes most of the first screen before the board.
+- The wave runs on animation frames, as v1 does, so it pauses while its tab is in the background.
+- No how-to-play video yet. The intro and mission screens are placeholders.
+- The sounds have not been listened to, and nothing has been tried on a real phone.
+
+---
+
 # Ares: Network Defense — prototype
 
 Page: `network-defense.html`.

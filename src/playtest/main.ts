@@ -8,6 +8,7 @@ type Entry = Readonly<{
   page: string;
   external?: boolean; // hosted elsewhere: always opens in a new tab, no seed
   core?: boolean; // one of the original Ares practices (listed in their own section)
+  v2?: boolean; // a second version of a core practice (listed first, in its own section)
   remix?: string; // name of the Project Ares games-team game this remixes
   video?: string; // how-to-play recording; card shows no player until one is made
   poster?: string; // still frame shown before the video plays
@@ -405,6 +406,27 @@ const GAMES: readonly Entry[] = [
     practises: "Fly between three orbital checkpoints: collect diagnostics, then scale capacity, right-size and narrow access, and see the consequences.",
     watch: ["Is the flight a distraction or a motivator?", "Is the access-review security gate understood?"],
   },
+  // ---------- version 2 of two core practices (kept last so the other cards keep their numbers) ----------
+  {
+    v2: true,
+    page: "phishing-v2.html",
+    title: "Phishing Speed Drill v2",
+    tagline: "The Payroll Request · Quarter-End Close",
+    origin: "Phishing Speed Drill",
+    minutes: "2 scenarios · about 4 min each",
+    practises: "Email, text and chat: inspect cues, back the call with evidence, and when a request needs checking, choose how to check it. Only a channel already on file counts. Ends with a four-habit debrief.",
+    watch: ["Do players pick the number on file, or call the one in the message?", "Does the habit debrief change what they do on the second run?"],
+  },
+  {
+    v2: true,
+    page: "network-defense-v2.html",
+    title: "Network Defense v2",
+    tagline: "Contain the Breach",
+    origin: "Network Defense",
+    minutes: "3 rounds · about 5 min",
+    practises: "A compromised kiosk inside the network reaches Finance, where Gateway rules never see it. Scope a rule, draw a segment around Finance and choose what may cross, then recover from a failed link without bridging the boundary.",
+    watch: ["Is the first action found without coaching?", "Do players reach for a Gateway rule before the segment, and does the explanation land?"],
+  },
 ];
 
 function url(entry: Entry): string {
@@ -426,7 +448,8 @@ const card = (entry: Entry, index: number) => `
     <a class="btn primary" href="${entry.page}" data-index="${index}" ${entry.external ? 'target="_blank" rel="noopener"' : ""}>Play ${esc(entry.title)}${entry.external ? " ↗" : ""}</a>
   </article>`;
 const numbered = GAMES.map((entry, index) => ({ entry, index }));
-$("#games").innerHTML = numbered.filter(({ entry }) => !entry.core && !entry.remix).map(({ entry, index }) => card(entry, index)).join("");
+$("#v2").innerHTML = numbered.filter(({ entry }) => entry.v2).map(({ entry, index }) => card(entry, index)).join("");
+$("#games").innerHTML = numbered.filter(({ entry }) => !entry.core && !entry.remix && !entry.v2).map(({ entry, index }) => card(entry, index)).join("");
 $("#remixes").innerHTML = numbered.filter(({ entry }) => entry.remix).map(({ entry, index }) => card(entry, index)).join("");
 $("#core").innerHTML = numbered.filter(({ entry }) => entry.core).map(({ entry, index }) => card(entry, index)).join("");
 
@@ -438,6 +461,7 @@ const openGame = (event: Event) => {
   if (GAMES[Number(link.dataset.index)].external || ($("#newtab") as HTMLInputElement).checked) window.open(target, "_blank", "noopener");
   else location.href = target;
 };
+$("#v2").addEventListener("click", openGame);
 $("#games").addEventListener("click", openGame);
 $("#core").addEventListener("click", openGame);
 $("#remixes").addEventListener("click", openGame);

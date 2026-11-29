@@ -2,6 +2,8 @@
 
 All content lives in `src/data/scenario.ts`. Please mark each item ✅ / ✏️ (edit) / ❌.
 
+The sheets for the two version 2 practices (Phishing Speed Drill v2 and Network Defense v2, which covers segmentation) are in [SME_REVIEW_V2.md](SME_REVIEW_V2.md).
+
 ## Proposed learning objectives
 
 By the end, learners should be able to:
