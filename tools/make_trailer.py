@@ -5,6 +5,9 @@ tools/record_videos.py ...), the core clips in public/videos/core, Python Playwr
 installed Chrome, numpy, scipy and ffmpeg. Everything (cards, name tags, the soundtrack) is
 generated here; there are no outside assets or licences.
 
+The two version 2 games take the slots of their originals in Acts I and II (tag "V2"); the
+originals still appear in the flash montage. The timing is unchanged.
+
 Timeline (120 BPM, a bar is 2 s):
   0–8   cold open      8–12 logo      12–14 "22 games"
   14–16 Act I card     16–32 eight clips × 2 s
@@ -34,7 +37,7 @@ TOTAL = 70.0
 # (clip, start second, name, one-line skill, tag)
 ACT1 = [
     ("broll/spot-the-phish", 17, "Spot the Phish", "Read the evidence. Report, verify or trust.", "NEW"),
-    ("core/phishing", 6.5, "Phishing Speed Drill", "Every cue explained.", "CORE"),
+    ("broll/phishing-speed-drill-v2", 38.5, "Phishing Speed Drill v2", "Check it on a channel you trust.", "V2"),
     ("core/triage", 4, "Incident Triage Race", "Priority from evidence, not the label.", "CORE"),
     ("core/soc", 16, "SOC Dashboard Challenge", "Proportionate response under time.", "CORE"),
     ("broll/blast-radius", 26, "Blast Radius", "Scope before you contain.", "NEW"),
@@ -43,7 +46,7 @@ ACT1 = [
     ("core/queryhunt", 7.5, "Query Hunt", "SQL on real logs, in your browser.", "CORE"),
 ]
 ACT2 = [
-    ("core/network-defense", 16.5, "Network Defense", "Keep the business online.", "CORE"),
+    ("broll/network-defense-v2", 79.5, "Network Defense v2", "Contain the breach. Segment it.", "V2"),
     ("broll/defense-in-depth", 42, "Defense in Depth", "Layer it. They will adapt.", "NEW"),
     ("broll/rule-order", 18.5, "Rule Order", "First match wins.", "NEW"),
     ("broll/port-authority", 11, "Port Authority", "Every port tells you who is knocking.", "REMIX"),
@@ -62,7 +65,7 @@ ACT3 = [
 ]
 FLASH = [
     ("broll/secure-stack", 60.5), ("broll/defense-in-depth", 64), ("broll/blast-radius", 66), ("broll/counterplay", 72),
-    ("broll/confidence-board", 26), ("core/network-defense", 5), ("broll/pattern-patrol", 41), ("broll/chain-breaker", 37.5),
+    ("core/phishing", 6.5), ("core/network-defense", 5), ("broll/pattern-patrol", 41), ("broll/chain-breaker", 37.5),
 ]
 
 
@@ -103,7 +106,7 @@ body { font-family: Inter, sans-serif; color: #e8f0fb; }
 .lt .bar { width: 12px; background: #38d6f5; box-shadow: 0 0 24px #38d6f5; }
 .lt .box { background: linear-gradient(90deg, rgba(4,12,28,.95), rgba(4,12,28,.82)); padding: 18px 34px 20px 26px; display: grid; gap: 4px; }
 .lt .tag { font: 800 20px "Exo 2"; letter-spacing: .3em; color: #38d6f5; }
-.lt .tag.REMIX { color: #fbbf24; } .lt .tag.CORE { color: #7df0b0; }
+.lt .tag.REMIX { color: #fbbf24; } .lt .tag.CORE { color: #7df0b0; } .lt .tag.V2 { color: #c4b5fd; }
 .lt .name { font: 900 64px/1 "Exo 2"; letter-spacing: .04em; text-transform: uppercase; color: #fff; }
 .lt .skill { font: 600 28px Inter; color: #b9d3f2; }
 .corner { position: absolute; right: 60px; top: 50px; font: 800 22px "Exo 2"; letter-spacing: .4em; color: rgba(232,240,251,.75); }
