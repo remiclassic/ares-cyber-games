@@ -1571,9 +1571,108 @@ def network_defense_v2(d: Director) -> None:
     d.title("Network Defense v2", "Your turn", "3 rounds · about 5 minutes · open network-defense-v2.html", 3.5)
 
 
-# Encoder quality per game (lower is better and larger). The v2 pages have large glowing
+def network_defense_v3(d: Director) -> None:
+    p = d.page
+
+    def wave(caption: str) -> None:
+        """Launch, narrate while the traffic runs, then wait for the result dialog."""
+        d.click("[data-action=launch]", 0.6)
+        d.say(caption)
+        p.wait_for_selector("#modal-root .modal", timeout=45000)
+        d.wait(1.2)
+
+    def primary(after: float = 1.2) -> None:
+        d.click("#modal-root .actions .btn.primary", after)
+
+    # The game's own "faster waves" setting keeps the video short.
+    p.add_init_script("localStorage.setItem('ares-nd:settings', JSON.stringify({ sound: true, reducedMotion: false, largeText: false, fast: true }))")
+    p.goto(f"{BASE}/network-defense-v3.html")
+    d.title("Project Ares · How to play", "Network Defense v3", "Contain the Breach · simplified")
+    caption_top(d, 20)
+    d.say("Version 3 opens on <b>two choices</b>: a quick round of about 90 seconds, or the full scenario of three rounds.", 4)
+    d.point("#course button.small[data-quick=segment]", 0.5)
+    d.say("The quick round changes each day, and you can pick one yourself. Here: <b>Segment</b>.", 3)
+    d.click("#course button.small[data-quick=segment]", 1.2)
+    d.say("One short screen states the problem and what is <b>already in place</b>. It never gives the answer.", 4.5)
+    primary(1.5)
+    caption_top(d, 118, "38%")
+    d.point(".beacon", 0.5)
+    d.say("The board marks the problem where it is. The dock holds <b>only the tools this round needs</b>.", 4)
+    d.click("[data-inspect=kiosk]", 1.4)
+    d.say("<b>Inspect</b> returns evidence as short chips, never a verdict. The policy lines that apply sit right below.", 4.5)
+    d.click("[data-assess=violates]", 1)
+    d.say("You make the judgment. It is free, and it colours this source on the board.", 3)
+    d.click("[data-action=segment]", 1.2)
+    p.hover("#panel [data-boundary=finance-office]", force=True)
+    d.wait(0.4)
+    d.say("A <b>segment</b> is a boundary inside the network. Hover an option to preview its fence before you spend anything.", 4.5)
+    d.click("#panel [data-boundary=finance]", 0.9)
+    d.click("#panel [data-cross=supplier]", 0.5)
+    d.click("#panel [data-cross=clerk]", 0.9)
+    d.say("Put it around <b>Finance only</b>, then tick what may cross: the supplier and the Finance clerk. Not the kiosk.", 4.5)
+    d.click("#panel [data-save-segment]", 1.6)
+    wave("Launch the wave. The kiosk is stopped at the segment gate, while approved work crosses.")
+    d.say("The result leads with one line and ends on <b>one idea to take away</b>. That is a whole quick round.", 5)
+    d.point("#modal-root .actions .btn.primary", 0.4)
+    d.say("From here: another quick round, or the <b>full scenario</b>.", 2.5)
+    primary(1.2)
+    d.say("The full scenario plays all three problems in order, with a debrief at the end.", 3.5)
+    primary(1.5)
+    d.say("Round 1 has two tools: <b>Inspect</b> and <b>Gateway rule</b>. Later rounds add one new tool each.", 4)
+    d.click("[data-inspect=outsider]", 1.2)
+    d.click("[data-assess=violates]", 0.9)
+    d.click("[data-action=rule]", 1.2)
+    p.locator("#panel [data-rule-field=source]").select_option("outsider")
+    d.wait(0.7)
+    p.locator("#panel [data-rule-field=service]").select_option("admin")
+    d.wait(0.9)
+    d.say("Write a <b>narrow Gateway rule</b>. <b>Matches</b> lists the traffic it would catch: the unknown host, and not the supplier.", 4.5)
+    d.click("#panel [data-save-rule]", 1.2)
+    wave("The host is denied at the Gateway; the supplier's invoices still reach Finance.")
+    d.wait(2)
+    primary(1.2)
+    d.say("Round 2 is the segment problem again. Its tool arrives marked <b>NEW</b>.", 3.5)
+    primary(1.6)
+    # Played at speed: the quick round already showed this one.
+    p.locator("[data-action=segment]").click()
+    d.wait(0.5)
+    p.locator("#panel [data-boundary=finance]").click()
+    p.locator("#panel [data-cross=supplier]").click()
+    p.locator("#panel [data-cross=clerk]").click()
+    d.wait(0.5)
+    d.click("#panel [data-save-segment]", 1.2)
+    wave("Every wave counts in the score, including replays after a setback.")
+    primary(1.4)
+    d.say("In the full scenario a <b>reasoning checkpoint</b> follows. It is learning evidence and never changes your score.", 4)
+    d.click("#modal-root .modal-body button >> text=never crosses the Gateway", 2.2)
+    primary()
+    primary(1.6)
+    d.say("Round 3: the <b>link to Finance has failed</b>. Nothing reaches Finance until another route carries the traffic.", 4)
+    d.click("[data-action=route]", 1.2)
+    p.hover("#panel [data-candidate=patch]", force=True)
+    d.wait(0.4)
+    d.say("The <b>patch cable</b> is cheaper, but it plugs straight into Finance and goes around your segment.", 4)
+    p.hover("#panel [data-candidate=relay]", force=True)
+    d.wait(0.4)
+    d.say("The <b>relay route</b> enters Finance at a segment gate, so the same crossing rules still apply.", 3.5)
+    d.click("#panel [data-build=relay]", 1.8)
+    wave("Finance is back online, and the kiosk is still stopped at the gate.")
+    d.wait(1.5)
+    primary(1.4)
+    d.say("The last checkpoint asks what a segment is for.")
+    d.click("#modal-root .modal-body button >> text=Limiting what a device", 2.2)
+    primary(2.5)
+    caption_top(d, 20, "50%")
+    d.say("The debrief: <b>service</b>, <b>security</b> and <b>efficiency</b>, then one card per round with what you did and what happened.", 5)
+    d.click("[data-replay] >> nth=1", 1)
+    d.say("Press <b>Replay</b> on any wave to watch it again on a small board.", 4.5)
+    d.say("")
+    d.title("Network Defense v3", "Your turn", "Quick round 90 seconds · full scenario 5 minutes · open network-defense-v3.html", 3.5)
+
+
+# Encoder quality per game (lower is better and larger). The v2 and v3 pages have large glowing
 # gradients that cost a lot of bitrate at the default. Clean b-roll for the trailer keeps 22.
-CRF = {"phishing-speed-drill-v2": "30", "network-defense-v2": "30"}
+CRF = {"phishing-speed-drill-v2": "30", "network-defense-v2": "30", "network-defense-v3": "30"}
 
 GAMES = {
     "pattern-patrol": pattern_patrol,
@@ -1586,6 +1685,7 @@ GAMES = {
     "phishing-speed-drill": phishing_drill,
     "phishing-speed-drill-v2": phishing_drill_v2,
     "network-defense-v2": network_defense_v2,
+    "network-defense-v3": network_defense_v3,
     "incident-triage": incident_triage,
     "privilege-path": privilege_path,
     "soc-dashboard": soc_dashboard,

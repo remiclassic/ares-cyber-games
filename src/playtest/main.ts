@@ -431,6 +431,7 @@ const GAMES: readonly Entry[] = [
   },  {
     v2: true,
     page: "network-defense-v3.html",
+    video: "videos/network-defense-v3.mp4",
     title: "Network Defense v3",
     tagline: "Contain the Breach · simplified, with quick rounds",
     origin: "Network Defense v2",
