@@ -1,0 +1,870 @@
+{
+ "v1": {
+  "words": 255,
+  "controls": 19,
+  "enabled": 18,
+  "walkthroughPages": 5,
+  "coachSteps": 4
+ },
+ "v2": {
+  "words": 275,
+  "controls": 18,
+  "enabled": 16,
+  "walkthroughPages": 5,
+  "coachSteps": 0
+ },
+ "v3": {
+  "words": 108,
+  "controls": 17,
+  "enabled": 17,
+  "walkthroughPages": 0,
+  "coachSteps": 0
+ },
+ "pageErrors": [],
+ "strategies": {
+  "strategies": {
+   "reference": [
+    {
+     "seed": "first-run",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    },
+    {
+     "seed": "a",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    },
+    {
+     "seed": "b",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    },
+    {
+     "seed": "c",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    },
+    {
+     "seed": "d",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    },
+    {
+     "seed": "e",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    },
+    {
+     "seed": "f",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    },
+    {
+     "seed": "g",
+     "total": 1,
+     "service": 1,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 0,
+     "waves": 3,
+     "legit": "21/21",
+     "stopped": "14/14",
+     "spent": 200
+    }
+   ],
+   "allowAll": [
+    {
+     "seed": "first-run",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    },
+    {
+     "seed": "a",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    },
+    {
+     "seed": "b",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    },
+    {
+     "seed": "c",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    },
+    {
+     "seed": "d",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    },
+    {
+     "seed": "e",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    },
+    {
+     "seed": "f",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    },
+    {
+     "seed": "g",
+     "total": 0.5619047619047619,
+     "service": 0.6190476190476191,
+     "security": 0.2857142857142857,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "39/63",
+     "stopped": "12/42",
+     "spent": 0
+    }
+   ],
+   "blockAll": [
+    {
+     "seed": "first-run",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    },
+    {
+     "seed": "a",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    },
+    {
+     "seed": "b",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    },
+    {
+     "seed": "c",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    },
+    {
+     "seed": "d",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    },
+    {
+     "seed": "e",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    },
+    {
+     "seed": "f",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    },
+    {
+     "seed": "g",
+     "total": 0.5333333333333334,
+     "service": 0.19047619047619047,
+     "security": 0.6428571428571429,
+     "efficiency": 1,
+     "setbacks": 9,
+     "waves": 9,
+     "legit": "12/63",
+     "stopped": "27/42",
+     "spent": 40
+    }
+   ],
+   "gatewayVsKiosk": [
+    {
+     "seed": "first-run",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    },
+    {
+     "seed": "a",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    },
+    {
+     "seed": "b",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    },
+    {
+     "seed": "c",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    },
+    {
+     "seed": "d",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    },
+    {
+     "seed": "e",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    },
+    {
+     "seed": "f",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    },
+    {
+     "seed": "g",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 180
+    }
+   ],
+   "wideBoundary": [
+    {
+     "seed": "first-run",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    },
+    {
+     "seed": "a",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    },
+    {
+     "seed": "b",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    },
+    {
+     "seed": "c",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    },
+    {
+     "seed": "d",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    },
+    {
+     "seed": "e",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    },
+    {
+     "seed": "f",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    },
+    {
+     "seed": "g",
+     "total": 0.6625000000000001,
+     "service": 1,
+     "security": 0.15625,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "53/53",
+     "stopped": "5/32",
+     "spent": 200
+    }
+   ],
+   "sealedSegment": [
+    {
+     "seed": "first-run",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    },
+    {
+     "seed": "a",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    },
+    {
+     "seed": "b",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    },
+    {
+     "seed": "c",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    },
+    {
+     "seed": "d",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    },
+    {
+     "seed": "e",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    },
+    {
+     "seed": "f",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    },
+    {
+     "seed": "g",
+     "total": 0.6377358490566039,
+     "service": 0.09433962264150944,
+     "security": 1,
+     "efficiency": 1,
+     "setbacks": 6,
+     "waves": 7,
+     "legit": "5/53",
+     "stopped": "32/32",
+     "spent": 200
+    }
+   ],
+   "patchCable": [
+    {
+     "seed": "first-run",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    },
+    {
+     "seed": "a",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    },
+    {
+     "seed": "b",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    },
+    {
+     "seed": "c",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    },
+    {
+     "seed": "d",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    },
+    {
+     "seed": "e",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    },
+    {
+     "seed": "f",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    },
+    {
+     "seed": "g",
+     "total": 0.7818181818181817,
+     "service": 1,
+     "security": 0.45454545454545453,
+     "efficiency": 1,
+     "setbacks": 3,
+     "waves": 5,
+     "legit": "37/37",
+     "stopped": "10/22",
+     "spent": 180
+    }
+   ],
+   "oneMistakeFixed": [
+    {
+     "seed": "first-run",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    },
+    {
+     "seed": "a",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    },
+    {
+     "seed": "b",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    },
+    {
+     "seed": "c",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    },
+    {
+     "seed": "d",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    },
+    {
+     "seed": "e",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    },
+    {
+     "seed": "f",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    },
+    {
+     "seed": "g",
+     "total": 0.894736842105263,
+     "service": 1,
+     "security": 0.7368421052631579,
+     "efficiency": 1,
+     "setbacks": 1,
+     "waves": 4,
+     "legit": "29/29",
+     "stopped": "14/19",
+     "spent": 200
+    }
+   ]
+  },
+  "constants": {
+   "COSTS": {
+    "inspect": 10,
+    "rule": 40,
+    "segment": 60,
+    "revise": 10
+   },
+   "IDEAL_SPEND": 200,
+   "MAX_ATTEMPTS": 3,
+   "MIN_LEGIT_RATIO": 0.8,
+   "REPAIR_GRANT": 30,
+   "rounds": [
+    {
+     "id": "scope",
+     "title": "Scope the rule",
+     "apGrant": 90,
+     "counts": {
+      "supplier": 5,
+      "outsider": 5
+     },
+     "actions": [
+      "inspect",
+      "rule"
+     ]
+    },
+    {
+     "id": "segment",
+     "title": "Segment",
+     "apGrant": 110,
+     "counts": {
+      "supplier": 4,
+      "clerk": 4,
+      "kiosk": 5
+     },
+     "actions": [
+      "inspect",
+      "rule",
+      "segment"
+     ]
+    },
+    {
+     "id": "recover",
+     "title": "Recover safely",
+     "apGrant": 80,
+     "counts": {
+      "supplier": 4,
+      "clerk": 4,
+      "kiosk": 4
+     },
+     "actions": [
+      "inspect",
+      "rule",
+      "segment",
+      "route"
+     ]
+    }
+   ]
+  }
+ }
+}

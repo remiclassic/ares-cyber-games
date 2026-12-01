@@ -428,6 +428,15 @@ const GAMES: readonly Entry[] = [
     minutes: "3 rounds · about 5 min",
     practises: "A compromised kiosk inside the network reaches Finance, where Gateway rules never see it. Scope a rule, draw a segment around Finance and choose what may cross, then recover from a failed link without bridging the boundary.",
     watch: ["Is the first action found without coaching?", "Do players reach for a Gateway rule before the segment, and does the explanation land?"],
+  },  {
+    v2: true,
+    page: "network-defense-v3.html",
+    title: "Network Defense v3",
+    tagline: "Contain the Breach · simplified, with quick rounds",
+    origin: "Network Defense v2",
+    minutes: "quick round about 90 s · full scenario about 5 min",
+    practises: "The same rules as v2 with far less on screen: each round shows only the tools and policy it needs, evidence comes as short chips, and results lead with one line. A quick round plays a single problem on its own, for a break between lessons.",
+    watch: ["Is there still too much to read before the first move?", "Is a quick round short enough for a break, and does its one-line takeaway land?"],
   },
 ];
 

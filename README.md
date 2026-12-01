@@ -17,7 +17,7 @@ npm run build      # static site in dist/
 
 ---
 
-# Version 2: Phishing Speed Drill and Network Defense
+# Versions 2 and 3: Phishing Speed Drill and Network Defense
 
 Second versions of two core practices, on their own pages so the originals stay as they are. Both are on the hub under **Version 2**. SME sheet: [docs/SME_REVIEW_V2.md](docs/SME_REVIEW_V2.md).
 
@@ -76,6 +76,34 @@ Page: `network-defense-v2.html`. Code: `src/network-defense-v2/` (`sim/` engine,
 - The wave runs on animation frames, as v1 does, so it pauses while its tab is in the background.
 - The intro and mission screens are placeholders.
 - The sounds have not been listened to, and nothing has been tried on a real phone.
+
+---
+
+## Network Defense v3: simplified, with quick rounds
+
+Page: `network-defense-v3.html`. Code: `src/network-defense-v3/` (its own copy of v2's simulation and renderer, with a new interface). Tests: `tests/network-defense-v3.test.ts`. Brief with before-and-after screens: `docs/briefs/network-defense-v1-v2-v3.pdf`.
+
+Made in response to playtest feedback that v2 is busy for a mini game: a lot to read and place before the first move, for someone coming from heavy learning. The rules, costs and scoring of the full scenario are the same as v2.
+
+**What changed from v2**
+
+- **Each round shows only what it needs.** Round 1 has two action cards, not four; Segment and Backup route arrive when they unlock. The policy panel shows only the lines that apply to the sources in play, with the full policy one click away. The legend lists only the symbols on the board.
+- **One short start screen** replaces the five-page walkthrough. Help is three pages and stays one click away.
+- **One top bar** replaces four tiles: round, objective, action points and a single score, with the three sub-scores on hover, focus or tap.
+- **Less reading.** Evidence is four short chips (who, from, wants, pattern) with the full sentences behind "More detail". A wave result leads with one line of why and a per-source tally; the rest sits behind "Details". Every Next-bar instruction is 12 words or fewer.
+- **Quick rounds.** Each of the three rounds can be played on its own in about 90 seconds, with the earlier rounds' fixes already in place: a three-sentence brief, one problem, one tool, one retry, and a one-line takeaway. The start page offers today's round (it rotates through the three by date) or any of them.
+- **Measured at the start of round 1 (1440×900):** 108 words on screen against 275 in v2. On a 390 px phone the top bar is 233 px tall against 472 px. The number of clickable controls did not drop (17 against 16).
+
+**Quick-round scoring** (`sim/scoring.ts`): the same 40/40/20 split over that round's waves, with efficiency measured against that round's lean spend. Tested on eight seeds: each puzzle's reference answer scores 100% in one wave; doing nothing fails; the known wrong tools fail with their specific explanation; a failed first wave still counts after a retry.
+
+**Integration:** the same `ares:practice:*` messages, activity id `ares-network-defense/contain-the-breach/v0.3`. `started` and `completed` add `mode` (`full` or `quick`) and `puzzle` (the quick round's id, or `null`). Quick rounds skip the reasoning checkpoints, so their `learningEvidence.checkpoints` is empty.
+
+**Still open**
+
+- Which format this is for (a break between lessons, a module activity, or a standalone or daily puzzle) is undecided. "Today's round" rotates through three puzzles; a real daily puzzle needs many more.
+- SME review of the quick-round briefs, takeaways and evidence chips (`docs/SME_REVIEW_V2.md`, part 3).
+- Learner playtest: is round 1 now light enough, and is anything missing that v2 showed?
+- No how-to-play video. Sounds unheard; not tried on a real phone. The mission screen is a placeholder.
 
 ---
 

@@ -42,8 +42,9 @@ The two v2 practices post the same four messages with new activity ids:
 |---|---|---|
 | Phishing Speed Drill v2 | `ares-phishing-speed-drill/monday-inbox/v0.2`, `ares-phishing-speed-drill/quarter-end-close/v0.2` | Same shape as the v1 drill (`score`, `decisions`). Each decision adds `route` (`trusted`, `reply`, `inMessage` or `null`) and `inspected`; `score` adds `untrustedChecks`, `habits` and `focus`. |
 | Network Defense v2 | `ares-network-defense/contain-the-breach/v0.2` | `learningEvidence.checkpoints` uses the keys `gateway-reason` and `segment-purpose`, `learningEvidence.judgments` is new, and `finalChallenge` is always `null`. |
+| Network Defense v3 | `ares-network-defense/contain-the-breach/v0.3` | As v2, plus `mode` (`full` or `quick`) and `puzzle` (`scope`, `segment`, `recover` or `null`) on both `started` and `completed`. A quick round is one round on its own: it has no reasoning checkpoints, so `learningEvidence.checkpoints` is empty. |
 
-Standalone, they save the last result under `ares-psd2:lastResult:<scenario>` and `ares-nd2:lastResult`.
+Standalone, they save the last result under `ares-psd2:lastResult:<scenario>`, `ares-nd2:lastResult` and `ares-nd3:lastResult`.
 
 ## Standalone mode
 

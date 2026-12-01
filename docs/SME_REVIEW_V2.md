@@ -547,3 +547,35 @@ A round succeeds when no prohibited request is delivered and at least 80% of app
 ## Mission connection
 
 The intro and mission screens are placeholders. They must be rewritten against the selected module's objectives, as for v1.
+
+---
+
+# Part 3 — Network Defense v3: simplified interface and quick rounds
+
+v3 (`network-defense-v3.html`) keeps v2's rules, policy, traffic, rounds, explanations and checkpoints (part 2 above) and changes how they are shown. Only the items below are new content. They live in `src/network-defense-v3/data/scenario.ts` (chips, policy lines per source) and `src/network-defense-v3/data/quick.ts` (quick rounds).
+
+## Decisions to confirm
+
+- **Policy shown per round.** The panel shows only the policy lines that apply to the sources in the round, with "Show full policy" for the rest. Is anything lost when a learner does not see the whole policy up front?
+- **Evidence as chips.** Inspecting a source shows four short chips; the full v2 sentences are behind "More detail". The chips must stay neutral facts. Do any of them read as a verdict?
+- **Quick rounds start mid-story.** "Segment" starts with the Gateway rule already in place, and "Recover safely" with the rule and the correct segment in place. Sources from earlier rounds start already inspected and judged. Is that a fair starting point for someone who has not played the earlier rounds?
+- **No reasoning checkpoint in a quick round.** The one-line takeaway stands in for it.
+
+## Evidence chips
+
+| Source | Who | From | Wants | Pattern |
+|---|---|---|---|---|
+| Northwind Supply | Northwind Supply, on the approved supplier list | Outside · 203.0.113.10 | Invoice portal (HTTPS 443) | One upload every few seconds, business hours |
+| Finance clerk PC | The accounts clerk's own PC | Inside · Office Floor · 10.20.0.31 | Ledger app (HTTPS 8443) | Signed in with a second factor at 08:41 |
+| Unrecognized host | On no approved list | Outside · 198.51.100.77 or .23 | Admin console (SSH 22) or Remote desktop admin (RDP 3389) | Repeated sign-ins, a different username each time |
+| Front desk kiosk | Front desk visitor screen, no task in Finance | Inside · Office Floor · 10.20.0.77 | File share (SMB 445) or admin console | Probing since 02:14, after an unknown USB device |
+
+## Quick rounds
+
+| Puzzle | Already in place | Brief shown before play | Takeaway shown after |
+|---|---|---|---|
+| Scope the rule | Nothing | Two outside sources are sending requests to Finance. The Gateway still has an old rule that lets everything in. Stop what the policy forbids and keep approved work arriving. | A narrow rule stops the access the policy forbids and leaves approved work flowing. |
+| Segment | A Gateway rule already denies the unrecognized host. | A kiosk on the office floor has started sending requests to Finance. The Gateway already stops the outside host. Keep the kiosk out without stopping the clerk or the supplier. | A control only acts on traffic that passes through it, so a threat that starts inside needs a boundary inside. |
+| Recover safely | The Gateway rule, and a segment around Finance that lets only the supplier and the Finance clerk cross. | The link between the Core Switch and Finance has failed, and nothing can reach Finance. A segment already protects Finance, and the kiosk is still trying. Bring Finance back without letting the kiosk in. | A recovery route that goes around a control removes the protection that control gave you. |
+
+One retry is allowed after a failed wave. The reference answers are the same as the matching rounds in part 2.
