@@ -410,6 +410,16 @@ Differences from the plan above:
 - The clock advances only when you act. There is no pause key because nothing runs.
 - Room tone, per-person sounds, a how-to-play video and translation keys are not done.
 
+Trailer and hub: `public/videos/still-green-trailer.mp4` (48 s, 1080p) is cut by
+`tools/make_stillgreen_trailer.py` from the real game, played frame by frame in headless
+Chrome: the room, five lessons (question the dashboard; seen, said or assumed; know what a
+fix destroys; say what you can support; contain it in the right order), then the false win.
+The hub (`index.html`) features the game above the other sections with the trailer and a
+six-point "What people learn" list, which lives in the game's entry in
+`src/playtest/main.ts`. The hub text does not state the cause. The trailer shows the
+statement terms and the score sheet for a second or two each, so a tester who pauses it can
+read the answer: show it after a playtest, not before.
+
 Next, in order: three people play it flat and three in the room (the phase 2 and phase 5
 gates in 5.2); tune costs and the M+15 wrap from what they do; then content review with
 incident responders before anyone outside sees it.

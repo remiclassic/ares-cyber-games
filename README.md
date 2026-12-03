@@ -375,6 +375,13 @@ CLEAN=1 OUT_DIR=trailer-work/broll python tools/record_videos.py http://localhos
 python tools/make_trailer.py
 ```
 
+Still Green has its own trailer, `public/videos/still-green-trailer.mp4` (48 s, 1080p), shown in the hub's featured row and on the game's card. `tools/make_stillgreen_trailer.py` plays the real game in headless Chrome on the GPU, steps it one frame at a time so the 3D footage is exactly 30 fps, and reuses the card, name-tag and soundtrack code from `make_trailer.py`. It needs a dev server for the game:
+
+```bash
+python tools/make_stillgreen_trailer.py http://127.0.0.1:5192   # record and cut
+python tools/make_stillgreen_trailer.py --no-record              # re-cut from the captured frames
+```
+
 ## Playtest hub and videos
 
 The site's front page, `index.html`, is the playtest hub. It lists all twenty-two practices in three sections: the new games (Secure Stack, the Party Plaza ports and *Spot the Phish*, hosted on the Ares Cyber Game site and opened in a new tab) the six remixes, and the eight original Ares practices. Each has an embedded how-to-play video; the eight core practices use the real-play clips and the three-minute gameplay reel in `public/videos/core/` (`public/videos/*.mp4`, about 1–1.5 minutes). To re-record after changing a game, run `python tools/record_videos.py http://localhost:<port> [game ...]`. It needs Python Playwright, the installed Chrome and ffmpeg.

@@ -12,6 +12,8 @@ type Entry = Readonly<{
   remix?: string; // name of the Project Ares games-team game this remixes
   video?: string; // how-to-play recording; card shows no player until one is made
   poster?: string; // still frame shown before the video plays
+  trailer?: boolean; // the video is a 16:9 trailer, not a how-to-play recording
+  learn?: readonly (readonly [string, string])[]; // what people learn: [lesson, how the game teaches it]; shown in the featured row
   title: string;
   tagline: string;
   origin: string;
@@ -245,12 +247,23 @@ const GAMES: readonly Entry[] = [
   },
   {
     page: "stillgreen.html",
+    video: "videos/still-green-trailer.mp4",
+    poster: "videos/still-green-trailer.jpg",
+    trailer: true,
     title: "Still Green",
     tagline: "Every tile is green. Find out what is wrong anyway",
     origin: "an original Ares design",
     minutes: "1 incident · 25–40 min",
     practises: "Running one long incident from a 3D incident room: pulling evidence that costs time, telling what was observed from what was reported or assumed, building a statement you can support, and choosing containment in the right order while the clock and the people keep moving.",
     watch: ["Do testers reach for the restart and the rollback before they have read anything?", "When they declare it resolved, can they say which cards they are relying on?", "Does the room help them find their way, or do they switch to the flat view?"],
+    learn: [
+      ["Question the dashboard", "A green tile proves only what its check measures. Players learn to ask what each monitor really tests before they trust it."],
+      ["Tell seen from said from assumed", "Every card is marked observed, reported or inferred, and carries the minute it was read. A count from ten minutes ago is a floor, not a total."],
+      ["Preserve evidence before you fix", "Some records exist only in memory. Players learn which fixes destroy them, and to take the snapshot first."],
+      ["Say only what you can support", "The statement of cause is built from the player's own cards, and rival theories are ruled out with evidence, not dropped."],
+      ["Contain it in the right order", "Blunt fixes are always on offer and each one makes the night worse. Narrow fixes are earned by evidence, and the order they go in matters."],
+      ["Work with the people in the room", "Colleagues can be wrong but are never malicious. A handoff needs numbers with a time on them, and the debrief names gaps in the system, not a person."],
+    ],
   },
   {
     remix: "RegExile",
@@ -462,13 +475,30 @@ const card = (entry: Entry, index: number) => `
     <h2>${esc(entry.title)}</h2>
     <p class="tag">${esc(entry.tagline)}</p>
     ${entry.remix ? `<p class="credit">A remix of <b>${esc(entry.remix)}</b> by the Project Ares games team. New content, new twist.</p>` : ""}
-    ${entry.video ? `<video controls preload="metadata" src="${entry.poster ? entry.video : `${entry.video}#t=1.5`}" ${entry.poster ? `poster="${entry.poster}"` : ""} aria-label="How to play ${esc(entry.title)}"></video>` : ""}
+    ${entry.video ? `<video controls preload="metadata" ${entry.trailer ? 'class="wide"' : ""} src="${entry.poster ? entry.video : `${entry.video}#t=1.5`}" ${entry.poster ? `poster="${entry.poster}"` : ""} aria-label="${entry.trailer ? "Trailer for" : "How to play"} ${esc(entry.title)}"></video>` : ""}
     <p>${esc(entry.practises)}</p>
     <h3>Watch for</h3>
     <ul>${entry.watch.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
     <a class="btn primary" href="${entry.page}" data-index="${index}" ${entry.external ? 'target="_blank" rel="noopener"' : ""}>Play ${esc(entry.title)}${entry.external ? " ↗" : ""}</a>
   </article>`;
 const numbered = GAMES.map((entry, index) => ({ entry, index }));
+
+/* The featured row: the newest game, its trailer, and what people learn from it. */
+const feature = (entry: Entry, index: number) => `
+  <div class="feature-top">
+    ${entry.video ? `<video controls preload="metadata" src="${entry.video}" ${entry.poster ? `poster="${entry.poster}"` : ""} aria-label="Trailer for ${esc(entry.title)}"></video>` : ""}
+    <div class="feature-pitch">
+      <p class="kicker">New · ${esc(entry.minutes)}</p>
+      <h2>${esc(entry.title)}</h2>
+      <p class="tag">${esc(entry.tagline)}</p>
+      <p>${esc(entry.practises)}</p>
+      <a class="btn primary" href="${entry.page}" data-index="${index}">Play ${esc(entry.title)}</a>
+    </div>
+  </div>
+  <h3>What people learn</h3>
+  <ol class="learn">${(entry.learn ?? []).map(([lesson, how]) => `<li><b>${esc(lesson)}</b><span>${esc(how)}</span></li>`).join("")}</ol>`;
+const featured = numbered.find(({ entry }) => entry.learn);
+if (featured) $("#feature").innerHTML = feature(featured.entry, featured.index);
 $("#v2").innerHTML = numbered.filter(({ entry }) => entry.v2).map(({ entry, index }) => card(entry, index)).join("");
 $("#games").innerHTML = numbered.filter(({ entry }) => !entry.core && !entry.remix && !entry.v2).map(({ entry, index }) => card(entry, index)).join("");
 $("#remixes").innerHTML = numbered.filter(({ entry }) => entry.remix).map(({ entry, index }) => card(entry, index)).join("");
@@ -482,6 +512,7 @@ const openGame = (event: Event) => {
   if (GAMES[Number(link.dataset.index)].external || ($("#newtab") as HTMLInputElement).checked) window.open(target, "_blank", "noopener");
   else location.href = target;
 };
+$("#feature").addEventListener("click", openGame);
 $("#v2").addEventListener("click", openGame);
 $("#games").addEventListener("click", openGame);
 $("#core").addEventListener("click", openGame);
