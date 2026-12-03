@@ -21,6 +21,25 @@ npm run build      # static site in dist/
 
 Second versions of two core practices, on their own pages so the originals stay as they are. Both are on the hub under **Version 2**. SME sheet: [docs/SME_REVIEW_V2.md](docs/SME_REVIEW_V2.md).
 
+## Still Green: a long-form incident, in a 3D room
+
+`stillgreen.html` · design and build notes in [docs/design/STILL_GREEN.md](docs/design/STILL_GREEN.md)
+
+One 25 to 40 minute incident at a fictional meal-planning app. Every tile on the wall is
+green, the support queue is climbing, and someone is inside. You pull evidence that costs
+incident minutes, keep what was observed apart from what was reported or assumed, build a
+statement from the cards you hold, and choose switches in an order that matters. Declaring it
+resolved plays the night forward against what you relied on.
+
+- Six stations in one night office built in Three.js: the wall, records, the glass, the
+  workbench, the table and the switch panel. Everything you read or press is ordinary DOM
+  beside the 3D. Press `F`, or open `?flat`, for the same game with no WebGL.
+- The model on the table shows only what you have evidence for, so it starts out telling the
+  same green story as the wall.
+- Blunt switches are always there. Narrow ones appear when you hold the evidence for them.
+- Tests prove the shortcuts lose: restart and declare, roll back alone, revoke before repair,
+  and 200 runs of pulling switches without reading anything.
+
 ## Phishing Speed Drill v2
 
 Page: `phishing-v2.html`. Code: `src/phishing-v2/` (`sim/drill.ts` rules and scoring, `data/` the two scenarios, `ui/` screens, `host.ts`). Tests: `tests/phishing-v2.test.ts`.

@@ -244,6 +244,15 @@ const GAMES: readonly Entry[] = [
     watch: ["Do testers read Confirmed / Suspected / Not known before choosing drafts?", "When a consequence lands at hour 30, do they connect it to the message they sent at hour 4?"],
   },
   {
+    page: "stillgreen.html",
+    title: "Still Green",
+    tagline: "Every tile is green. Find out what is wrong anyway",
+    origin: "an original Ares design",
+    minutes: "1 incident · 25–40 min",
+    practises: "Running one long incident from a 3D incident room: pulling evidence that costs time, telling what was observed from what was reported or assumed, building a statement you can support, and choosing containment in the right order while the clock and the people keep moving.",
+    watch: ["Do testers reach for the restart and the rollback before they have read anything?", "When they declare it resolved, can they say which cards they are relying on?", "Does the room help them find their way, or do they switch to the flat view?"],
+  },
+  {
     remix: "RegExile",
     page: "patterns.html",
     video: "videos/pattern-patrol.mp4",
