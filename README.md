@@ -17,6 +17,38 @@ npm run build      # static site in dist/
 
 ---
 
+# Cyber puzzles
+
+`puzzles.html` · code in `src/puzzles/` · tests in `tests/puzzles.test.ts`
+
+Six short logic puzzles on one page, each built on a single idea from security work. A puzzle opens with the idea in three rules, and then the rules are the only way through: wrong moves are answered in the puzzle's own terms (which bytes are not hex, which person a permission bit lets in, which check a certificate fails). Every puzzle has a ladder of five fixed levels that add one twist at a time, a daily puzzle seeded by the date (the same for everyone), and endless practice at a chosen difficulty.
+
+| Puzzle | Skill | What you do | What the levels add |
+| --- | --- | --- | --- |
+| **Peel** | Recognising encodings | Build the recipe (Base64, hex, URL, ROT13, reverse) that unwraps a string found in a log | Nesting, then disguises: reversed text, then ROT13 over an encoding, which decodes cleanly to rubbish |
+| **Carve** | Subnetting (VLSM) | Size each team's subnet and place it on an address ruler for a /24 | Addresses already in use, then a growth block that must stay free |
+| **Octal** | File permissions | Set the nine mode bits on each file so every line of its brief holds and nothing is spare | Scripts and compiled programs, folders, then owner-before-group precedence |
+| **Chokepoint** | Network segmentation | Block the fewest lines so no route reaches a crown jewel and every business route still connects | More entry points, jewels and required routes, on four networks |
+| **Trustline** | Certificates and TLS trust | Build the one chain a browser would accept from a pile of certificates | Expired and look-alike certificates, same name with a different key, wildcards, four-link chains |
+| **Crib** | XOR and known plaintext | Recover a repeating XOR key bit by bit from a few known characters | Space frequency with no known text, then keys of two to four bytes with the known text mid-message |
+
+**How it is built.** Every puzzle is `engine.ts` (rules, generator, hint, no DOM) and `ui.ts` (the board), behind one contract in `kit.ts`; `main.ts` is the hub and the player (level tabs, timer, counters, hint, result, saved progress), and `core.ts` holds seeds, the daily puzzle and the star rating. Levels are generated from a seed, so a ladder level is `generate(difficulty, "peel/ladder/3")` and the daily is `generate(difficulty, "peel/daily/2026-12-04")`.
+
+**What the tests prove**, over 20 seeds per level (8 for Chokepoint, which is checked by exhaustive search): every Peel puzzle needs every one of its layers; every Carve level can be completed with the growth block free; each Octal file has exactly one least-privilege mode and all 511 others are flagged; every Chokepoint puzzle has exactly one smallest set of blocks; every Trustline pile contains exactly one valid chain, and each kind of bad certificate fails for its stated reason; every Crib key can be recovered from the known text alone.
+
+**Scoring.** Three stars for a clean solve (no hints, no slips, close to the fewest moves where that applies), two for one hint or a couple of slips, one for solving. Time is shown and never scored. Progress, and the daily streak, are kept in `localStorage`.
+
+**Integration.** The same `ares:practice:started` and `ares:practice:completed` messages as the other practices, with activity ids such as `ares-puzzles/octal/level-3/v0.1` and `ares-puzzles/crib/daily/v0.1`.
+
+**Still open**
+
+- SME review of every rule, hint and explanation, especially the Octal briefs and lessons and the Trustline checks. All names, hosts, addresses and certificate authorities are fictional.
+- No learner playtest yet: are the three-rule primers enough for a beginner at level 1, and is level 5 hard enough for someone who already knows the topic?
+- Chokepoint treats links as two-way and a business route as "still connected by some path", which is simpler than real firewall rules.
+- Checked in headless Chrome at 1366 and 390 pixels wide. Not tried on a real phone, and there is no how-to-play video yet.
+
+---
+
 # Versions 2 and 3: Phishing Speed Drill and Network Defense
 
 Second versions of two core practices, on their own pages so the originals stay as they are. Both are on the hub under **Version 2**. SME sheet: [docs/SME_REVIEW_V2.md](docs/SME_REVIEW_V2.md).

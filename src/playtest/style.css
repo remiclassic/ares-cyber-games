@@ -43,3 +43,7 @@
 .learn span { font-size: 0.9rem; color: #cfe0f7; line-height: 1.45; }
 @media (max-width: 900px) { .learn { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 760px) { .feature-top, .learn { grid-template-columns: 1fr; } }
+/* The row that leads to the puzzle page (puzzles.html). */
+.puzzles-row { border-color: rgba(56, 214, 245, 0.5); background: linear-gradient(90deg, rgba(56, 214, 245, 0.1), rgba(180, 140, 255, 0.08)); }
+.puzzles-row span { flex: 1 1 420px; color: #cfe0f7; }
+.puzzles-row b { color: #fff; }
