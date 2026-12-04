@@ -64,7 +64,7 @@ function Feed({ g, go }: { g: Game; go: (s: StationId) => void }) {
   );
 }
 
-export function App() {
+export function App({ onQuick }: { onQuick: () => void }) {
   const g = useGame(params.get("seed") ?? "tidewell");
   const s = g.s;
   const [mode, setMode] = useState<"room" | "flat">(params.has("flat") ? "flat" : "room");
@@ -284,6 +284,7 @@ export function App() {
       {briefing && (
         <Briefing
           canResume={!!save && s.log.length === 0}
+          onQuick={onQuick}
           onStart={() => {
             setBriefing(false);
             post("started", { seed: s.seed });

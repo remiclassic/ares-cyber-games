@@ -13,6 +13,7 @@ type Entry = Readonly<{
   video?: string; // how-to-play recording; card shows no player until one is made
   poster?: string; // still frame shown before the video plays
   trailer?: boolean; // the video is a 16:9 trailer, not a how-to-play recording
+  quick?: string; // label for a second, shorter way to play the same game (opens the page with ?quick)
   learn?: readonly (readonly [string, string])[]; // what people learn: [lesson, how the game teaches it]; shown in the featured row
   title: string;
   tagline: string;
@@ -253,7 +254,8 @@ const GAMES: readonly Entry[] = [
     title: "Still Green",
     tagline: "Every tile is green. Find out what is wrong anyway",
     origin: "an original Ares design",
-    minutes: "1 incident · 25–40 min",
+    minutes: "25–40 min, or 1-minute rounds",
+    quick: "Quick rounds · 1 min each",
     practises: "Running one long incident from a 3D incident room: pulling evidence that costs time, telling what was observed from what was reported or assumed, building a statement you can support, and choosing containment in the right order while the clock and the people keep moving.",
     watch: ["Do testers reach for the restart and the rollback before they have read anything?", "When they declare it resolved, can they say which cards they are relying on?", "Does the room help them find their way, or do they switch to the flat view?"],
     learn: [
@@ -463,10 +465,11 @@ const GAMES: readonly Entry[] = [
   },
 ];
 
-function url(entry: Entry): string {
+function url(entry: Entry, quick = false): string {
   if (entry.external) return entry.page;
   const seed = ($("#seed") as HTMLInputElement).value.trim();
-  return seed ? `${entry.page}?seed=${encodeURIComponent(seed)}` : entry.page;
+  const query = [quick ? "quick" : "", seed ? `seed=${encodeURIComponent(seed)}` : ""].filter(Boolean).join("&");
+  return query ? `${entry.page}?${query}` : entry.page;
 }
 
 const card = (entry: Entry, index: number) => `
@@ -479,7 +482,10 @@ const card = (entry: Entry, index: number) => `
     <p>${esc(entry.practises)}</p>
     <h3>Watch for</h3>
     <ul>${entry.watch.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
-    <a class="btn primary" href="${entry.page}" data-index="${index}" ${entry.external ? 'target="_blank" rel="noopener"' : ""}>Play ${esc(entry.title)}${entry.external ? " ↗" : ""}</a>
+    <div class="plays">
+      <a class="btn primary" href="${entry.page}" data-index="${index}" ${entry.external ? 'target="_blank" rel="noopener"' : ""}>Play ${esc(entry.title)}${entry.external ? " ↗" : ""}</a>
+      ${entry.quick ? `<a class="btn" href="${entry.page}?quick" data-index="${index}" data-quick="1">${esc(entry.quick)}</a>` : ""}
+    </div>
   </article>`;
 const numbered = GAMES.map((entry, index) => ({ entry, index }));
 
@@ -492,7 +498,11 @@ const feature = (entry: Entry, index: number) => `
       <h2>${esc(entry.title)}</h2>
       <p class="tag">${esc(entry.tagline)}</p>
       <p>${esc(entry.practises)}</p>
-      <a class="btn primary" href="${entry.page}" data-index="${index}">Play ${esc(entry.title)}</a>
+      <div class="plays">
+        <a class="btn primary" href="${entry.page}" data-index="${index}">Play the full incident</a>
+        ${entry.quick ? `<a class="btn" href="${entry.page}?quick" data-index="${index}" data-quick="1">${esc(entry.quick)}</a>` : ""}
+      </div>
+      ${entry.quick ? `<p class="muted small">Short on time? Quick rounds are five one-minute incidents built on the same habits.</p>` : ""}
     </div>
   </div>
   <h3>What people learn</h3>
@@ -508,7 +518,7 @@ const openGame = (event: Event) => {
   const link = (event.target as HTMLElement).closest<HTMLAnchorElement>("a[data-index]");
   if (!link) return;
   event.preventDefault();
-  const target = url(GAMES[Number(link.dataset.index)]);
+  const target = url(GAMES[Number(link.dataset.index)], link.dataset.quick === "1");
   if (GAMES[Number(link.dataset.index)].external || ($("#newtab") as HTMLInputElement).checked) window.open(target, "_blank", "noopener");
   else location.href = target;
 };

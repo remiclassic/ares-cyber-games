@@ -10,6 +10,8 @@
 .game-card h3 { font: 700 0.78rem "Exo 2", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
 .game-card ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 0.9rem; color: #cfe0f7; }
 .game-card .btn { justify-self: start; margin-top: 6px; text-decoration: none; }
+.plays { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.game-card .plays .btn, .feature-pitch .plays .btn { margin-top: 6px; }
 .fineprint { text-align: center; }
 .game-card video { width: 100%; aspect-ratio: 1366 / 854; border-radius: 10px; border: 1px solid var(--line); background: #000; }
 .section-title { font: 800 1.4rem "Exo 2", sans-serif; letter-spacing: 0.1em; text-transform: uppercase; margin: 10px 0 -8px; color: #dbe9ff; }

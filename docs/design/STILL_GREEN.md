@@ -420,6 +420,33 @@ six-point "What people learn" list, which lives in the game's entry in
 statement terms and the score sheet for a second or two each, so a tester who pauses it can
 read the answer: show it after a playtest, not before.
 
+### Quick rounds
+
+Built after the first reaction to the length: 25 to 40 minutes suits a capstone, not a practice
+slot. Quick rounds are a second way to play, offered on the opening screen, on the hub and at
+`stillgreen.html?quick`. The full incident is unchanged.
+
+- A shift is five rounds of sixty seconds, drawn by seed from eight small incidents at Tidewell
+  (an expired certificate, a reset storm, a busy server, a stolen laptop, fourteen refunds, a
+  muted alert, a caller asking for a code, files being renamed). Rounds not played in the last
+  shift come first, so two shifts cover all eight.
+- One mechanic, the long game's rules cut down: each source shows its kind and its cost in
+  seconds before it is pulled; blunt switches are on the panel from the first second and each
+  one hurts; a narrow switch is a blank plate until an observed source earns it; the call is a
+  statement picked from the cards held.
+- Each round carries one of five habits: question the dashboard; seen, said or assumed; preserve
+  before you fix; say what you can support; the right order. Three rounds need two switches, and
+  in one the order decides the outcome.
+- Score per round: stopped 50, no harm 20, the call 30. Speed is never scored. The clock is
+  real, and can be turned off (evidence still costs seconds from the minute).
+- Tests (`tests/stillgreen-quick.test.ts`, 45): every fix is earned by an observed source; the
+  careful line scores 100 in every round with at least 40 seconds left; every blunt switch
+  pulled first is a worse night; listening only to people stops nothing; random play averages
+  under 40; reading everything costs at least a third of the minute.
+- The 3D room is the backdrop: the wall shows the round's four tiles, all green. Under 900 px
+  wide it is one scrolling column with no 3D.
+- Not done: a how-to-play video, and review of the eight scenarios by an incident responder.
+
 Next, in order: three people play it flat and three in the room (the phase 2 and phase 5
 gates in 5.2); tune costs and the M+15 wrap from what they do; then content review with
 incident responders before anyone outside sees it.

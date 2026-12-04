@@ -1,0 +1,676 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { play, setSoundEnabled } from "../../ui/audio";
+import type { RoomApi, RoomView } from "../room/view";
+import { KindTag } from "../ui/bits";
+import { INC, newSeed } from "../ui/store";
+import { OUTCOMES, ROUND_MS, SHIFT_ROUNDS, pickShift, score, start, step, unlocked, type Action, type Kind, type Round, type Score, type State } from "./engine";
+import { LESSONS, ROUNDS } from "./rounds";
+
+// Quick rounds: the same room and the same rules, one minute at a time.
+
+const params = new URLSearchParams(window.location.search);
+const embedded = window.parent !== window;
+const post = (type: string, payload: unknown) => {
+  if (embedded) window.parent.postMessage({ type: `ares:practice:${type}`, activityId: "still-green-quick-01", payload }, "*");
+};
+
+const KEY = "ares-stillgreen:quick";
+type Saved = { recent: string[]; best: number; timed: boolean };
+function loadSaved(): Saved {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Saved> | null;
+    return { recent: Array.isArray(raw?.recent) ? raw.recent.filter((x) => typeof x === "string") : [], best: typeof raw?.best === "number" ? raw.best : 0, timed: raw?.timed !== false };
+  } catch {
+    return { recent: [], best: 0, timed: true };
+  }
+}
+function writeSaved(value: Saved): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(value));
+  } catch {
+    // Saving is best effort.
+  }
+}
+
+type Done = { round: Round; s: State; sc: Score };
+type Phase = "intro" | "brief" | "play" | "result" | "summary";
+
+const SWITCH_KEYS = ["q", "w", "e", "r", "t"];
+const tone = (id: Score["outcome"]) => (id === "clean" ? "good" : id === "unexplained" || id === "scars" ? "part" : "bad");
+const seconds = (ms: number) => Math.ceil(ms / 1000);
+const clockFace = (ms: number) => `0:${String(Math.min(59, seconds(ms))).padStart(2, "0")}`;
+
+function roomView(round: Round, dawn: boolean): RoomView {
+  const [h, m] = round.clock.split(":").map(Number);
+  return {
+    minute: 0,
+    clockMinutes: h * 60 + m,
+    tiles: round.tiles.map((name) => ({ name, word: "OK", ok: true })),
+    tickets: 7,
+    people: INC.people.map((p) => ({ id: p.id, name: p.name, online: true, waiting: false })),
+    model: { limiter: "unknown", step2: "unknown", store: null, exportPath: "unknown", buffer: "unknown", intruder: false, blocked: false, signin: 100, intruderActive: false, restarts: 0 },
+    levers: INC.levers.map((l) => ({ id: l.id, label: "", blunt: l.blunt, visible: false, on: false, armed: false, pulls: 0 })),
+    dawn,
+  };
+}
+
+function useDialogFocus(key: unknown) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, [key]);
+  return ref;
+}
+
+function Parts({ sc }: { sc: Score }) {
+  return (
+    <div className="sgq-parts">
+      <div className="sg-axis-tile">
+        <span>Stopped</span>
+        <strong>
+          {sc.stop}
+          <small> / 50</small>
+        </strong>
+      </div>
+      <div className="sg-axis-tile">
+        <span>No harm</span>
+        <strong>
+          {sc.care}
+          <small> / 20</small>
+        </strong>
+      </div>
+      <div className="sg-axis-tile">
+        <span>The call</span>
+        <strong>
+          {sc.cause}
+          <small> / 30</small>
+        </strong>
+      </div>
+      <div className="sg-axis-tile is-total">
+        <span>Round</span>
+        <strong>
+          {sc.total}
+          <small> / 100</small>
+        </strong>
+      </div>
+    </div>
+  );
+}
+
+function ResultDialog({ done, index, onNext }: { done: Done; index: number; onNext: () => void }) {
+  const { round, s, sc } = done;
+  const ref = useDialogFocus(round.id);
+  const o = OUTCOMES[sc.outcome];
+  const called = s.cause ? round.sources.find((x) => x.id === s.cause)! : null;
+  const answer = round.sources.find((x) => x.id === round.cause)!;
+  const missed = round.fix.filter((id) => !s.switched.some((p) => p.id === id));
+  const last = index + 1 === SHIFT_ROUNDS;
+  return (
+    <div className="sg-overlay" ref={ref}>
+      <div className="sg-dialog sgq-result" role="dialog" aria-modal="true" aria-labelledby="sgq-result-title">
+        <p className="sg-kicker">
+          Round {index + 1} of {SHIFT_ROUNDS} · {round.clock} · {round.title}
+        </p>
+        <h2 id="sgq-result-title" className={`sgq-tone-${tone(sc.outcome)}`}>
+          {o.title}
+        </h2>
+        <p className="sg-lede">{o.line}</p>
+        <Parts sc={sc} />
+
+        <h3>What was happening</h3>
+        <p>{round.truth}</p>
+
+        <h3>Your switches</h3>
+        <ul className="sgq-lines">
+          {s.switched.map((p) => {
+            const sw = round.switches.find((x) => x.id === p.id)!;
+            const fix = round.fix.includes(p.id);
+            return (
+              <li key={p.id} className={p.harm ? "is-bad" : fix ? "is-good" : "is-plain"}>
+                <span aria-hidden="true">{p.harm ? "✕" : fix ? "●" : "○"}</span>
+                <span>
+                  <strong>{sw.label}</strong>
+                  {p.harm ? sw.harm : sw.effect}
+                </span>
+              </li>
+            );
+          })}
+          {missed.map((id) => {
+            const sw = round.switches.find((x) => x.id === id)!;
+            const src = round.sources.find((x) => x.id === sw.needs);
+            return (
+              <li key={id} className="is-missed">
+                <span aria-hidden="true">▢</span>
+                <span>
+                  <strong>Not pulled: {sw.label}</strong>
+                  {src ? (s.pulled.includes(src.id) ? "You had earned this plate and left it." : `This plate was earned by “${src.from}”, which you did not read.`) : "It was on the panel the whole time."}
+                </span>
+              </li>
+            );
+          })}
+          {s.switched.length === 0 && missed.length === 0 && <li className="is-plain">You pulled nothing.</li>}
+        </ul>
+
+        <h3>Your call</h3>
+        <ul className="sgq-lines">
+          {called?.term ? (
+            <li className={sc.cause === 30 ? "is-good" : sc.cause > 0 ? "is-part" : "is-bad"}>
+              <span aria-hidden="true">{sc.cause === 30 ? "●" : sc.cause > 0 ? "◐" : "✕"}</span>
+              <span>
+                <strong>
+                  <KindTag kind={called.kind} /> “{called.term.text}”
+                </strong>
+                {called.term.note}
+              </span>
+            </li>
+          ) : (
+            <li className="is-missed">
+              <span aria-hidden="true">▢</span>
+              <span>
+                <strong>{s.ended === "timeout" ? "The minute ran out before you called it." : "You called it without saying what it was."}</strong>
+                The answer was in “{answer.from}”: {answer.term!.text}.
+              </span>
+            </li>
+          )}
+        </ul>
+
+        <p className="sgq-habit">
+          <span>{LESSONS[round.lesson]}</span>
+          {round.habit}
+        </p>
+        <div className="sg-actions">
+          <button className="sg-btn sg-btn-primary" data-autofocus onClick={onNext}>
+            {last ? "See the shift" : "Next round"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SummaryDialog({ done, best, onAgain, onFull }: { done: Done[]; best: number; onAgain: (same: boolean) => void; onFull: () => void }) {
+  const ref = useDialogFocus("summary");
+  const total = Math.round(done.reduce((sum, d) => sum + d.sc.total, 0) / Math.max(1, done.length));
+  const kinds: Record<Kind, number> = { observed: 0, reported: 0, inferred: 0 };
+  for (const d of done) for (const id of d.s.pulled) kinds[d.round.sources.find((x) => x.id === id)!.kind] += 1;
+  const harms = done.reduce((n, d) => n + d.s.switched.filter((p) => p.harm).length, 0);
+  const supported = done.filter((d) => d.sc.cause === 30).length;
+  const stopped = done.filter((d) => d.sc.fixed).length;
+  const weakest = [...done].sort((a, b) => a.sc.total - b.sc.total)[0];
+  return (
+    <div className="sg-overlay sg-overlay-dawn" ref={ref}>
+      <div className="sg-dialog sgq-result" role="dialog" aria-modal="true" aria-labelledby="sgq-sum-title">
+        <p className="sg-kicker">The shift · {done.length} rounds</p>
+        <h2 id="sgq-sum-title" className={`sgq-tone-${total >= 85 ? "good" : total >= 55 ? "part" : "bad"}`}>
+          {total} <small>/ 100</small>
+        </h2>
+        <p className="sg-lede">{total >= 85 ? "A calm shift. The wall was green all night, and you never took its word for it." : total >= 55 ? "You stopped most of it. The table below shows where the rest got away." : "The wall stayed green, and most of it got through. Have another go: the habits are below."}</p>
+        <table className="sg-history sgq-table">
+          <thead>
+            <tr>
+              <th>Round</th>
+              <th>Habit</th>
+              <th>Outcome</th>
+              <th>Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {done.map((d) => (
+              <tr key={d.round.id}>
+                <td>
+                  {d.round.clock} · {d.round.title}
+                </td>
+                <td>{LESSONS[d.round.lesson]}</td>
+                <td className={`sgq-tone-${tone(d.sc.outcome)}`}>{OUTCOMES[d.sc.outcome].title}</td>
+                <td>{d.sc.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <h3>How you worked</h3>
+        <ul className="sgq-lines">
+          <li className="is-plain">
+            <span aria-hidden="true">●</span>
+            <span>
+              <strong>
+                Stopped {stopped} of {done.length}, and said what it was in {supported}.
+              </strong>
+              {harms === 0 ? "No switch you pulled made anything worse." : `${harms} ${harms === 1 ? "switch" : "switches"} you pulled made the night worse.`}
+            </span>
+          </li>
+          <li className="is-plain">
+            <span aria-hidden="true">◐</span>
+            <span>
+              <strong>
+                Evidence you spent time on: {kinds.observed} observed, {kinds.reported} reported, {kinds.inferred} inferred.
+              </strong>
+              Only what is observed earns a switch. What people say is quick to get and tells you where to look.
+            </span>
+          </li>
+          {weakest && weakest.sc.total < 100 && (
+            <li className="is-plain">
+              <span aria-hidden="true">▢</span>
+              <span>
+                <strong>Work on: {LESSONS[weakest.round.lesson]}.</strong>
+                {weakest.round.habit}
+              </span>
+            </li>
+          )}
+        </ul>
+        <p className="sg-fine">Best shift on this device: {Math.max(best, total)} / 100. Nothing is scored on speed. The minute is only the limit.</p>
+        <div className="sg-actions">
+          <button className="sg-btn" onClick={onFull}>
+            Play the full incident · 25–40 min
+          </button>
+          <button className="sg-btn" onClick={() => onAgain(true)}>
+            Same shift again
+          </button>
+          <button className="sg-btn sg-btn-primary" data-autofocus onClick={() => onAgain(false)}>
+            Another shift
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Quick({ onFull }: { onFull: () => void }) {
+  const saved = useMemo(() => loadSaved(), []);
+  const [seed, setSeed] = useState(() => params.get("seed") ?? newSeed());
+  const [recent, setRecent] = useState(saved.recent);
+  const shift = useMemo(() => pickShift(ROUNDS, seed, recent), [seed, recent]);
+  const [index, setIndex] = useState(0);
+  const [phase, setPhase] = useState<Phase>("intro");
+  const [s, setS] = useState<State>(start);
+  const [done, setDone] = useState<Done[]>([]);
+  const [pick, setPick] = useState<string | null>(null);
+  const [timed, setTimed] = useState(saved.timed);
+  const [best, setBest] = useState(saved.best);
+  const [mode, setMode] = useState<"room" | "flat">(params.has("flat") || window.innerWidth < 900 ? "flat" : "room");
+  const [sound, setSound] = useState(true);
+  const [spent, setSpent] = useState<{ n: number; key: number } | null>(null);
+  const round = shift[index];
+  const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
+
+  // ---- the room, as a backdrop: the wall of this round's tiles
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const labelsRef = useRef<HTMLDivElement>(null);
+  const room = useRef<RoomApi | null>(null);
+  const view = useMemo(() => roomView(round, phase === "summary"), [round, phase]);
+  useEffect(() => {
+    if (mode !== "room" || !canvasRef.current || !labelsRef.current) return;
+    let dead = false;
+    import("../room/room")
+      .then((m) => (dead ? Promise.reject(new Error("left")) : m.createRoom(canvasRef.current!, labelsRef.current!, { onStation: () => {}, reducedMotion: reduced, quality: params.get("quality"), levers: INC.levers.length })))
+      .then((api) => {
+        if (dead) return api.dispose();
+        room.current = api;
+        api.update(view);
+        api.focus("wall", true);
+      })
+      .catch((error) => {
+        if (dead) return;
+        console.warn("Still Green: 3D room unavailable, using the flat view.", error);
+        setMode("flat");
+      });
+    return () => {
+      dead = true;
+      room.current?.dispose();
+      room.current = null;
+    };
+    // Created once per mode switch; later changes go through update().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+  useEffect(() => room.current?.update(view), [view]);
+  useEffect(() => setSoundEnabled(sound), [sound]);
+
+  // ---- the minute
+  const act = useCallback(
+    (a: Action) => {
+      setS((cur) => step(round, cur, a));
+    },
+    [round],
+  );
+  useEffect(() => {
+    if (phase !== "play" || !timed) return;
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const ms = now - last;
+      last = now;
+      setS((cur) => step(round, cur, { t: "tick", ms }));
+    }, 100);
+    return () => window.clearInterval(id);
+  }, [phase, timed, round]);
+
+  // Last ten seconds: one soft tick a second.
+  const sec = seconds(s.left);
+  useEffect(() => {
+    if (phase === "play" && timed && sec <= 10 && sec > 0) play("click");
+    if (phase === "play" && (sec === 30 || sec === 10)) {
+      const live = document.getElementById("live");
+      if (live) live.textContent = `${sec} seconds left.`;
+    }
+  }, [sec, phase, timed]);
+
+  // The round ends on the call or when the clock runs out.
+  const filed = useRef<string | null>(null);
+  useEffect(() => {
+    if (phase !== "play" || !s.ended) return;
+    const key = `${seed}:${index}`;
+    if (filed.current !== key) {
+      filed.current = key;
+      const sc = score(round, s);
+      setDone((d) => [...d, { round, s, sc }]);
+      play(sc.outcome === "clean" ? "success" : sc.fixed ? "deliver" : sc.harmed ? "setback" : "fail");
+    }
+    const id = window.setTimeout(() => setPhase("result"), reduced ? 0 : 350);
+    return () => window.clearTimeout(id);
+  }, [s, phase, round, seed, index, reduced]);
+
+  // A fresh minute. The state belongs to one round, so it is cleared whenever the round changes.
+  const clear = () => {
+    setS(start());
+    setPick(null);
+    setSpent(null);
+  };
+  const begin = () => {
+    clear();
+    setPhase("play");
+  };
+  const next = () => {
+    if (index + 1 < SHIFT_ROUNDS) {
+      clear();
+      setIndex(index + 1);
+      setPhase("brief");
+      return;
+    }
+    const total = Math.round(done.reduce((sum, d) => sum + d.sc.total, 0) / Math.max(1, done.length));
+    const ids = shift.map((r) => r.id);
+    writeSaved({ recent: ids, best: Math.max(best, total), timed });
+    post("completed", { seed, total, rounds: done.map((d) => ({ id: d.round.id, outcome: d.sc.outcome, total: d.sc.total })) });
+    setPhase("summary");
+  };
+  const again = (same: boolean) => {
+    const total = Math.round(done.reduce((sum, d) => sum + d.sc.total, 0) / Math.max(1, done.length));
+    setBest(Math.max(best, total));
+    filed.current = null;
+    clear();
+    setDone([]);
+    setIndex(0);
+    if (!same) {
+      setRecent(shift.map((r) => r.id));
+      setSeed(newSeed());
+    }
+    setPhase("brief");
+  };
+
+  const pull = (id: string) => {
+    const src = round.sources.find((x) => x.id === id)!;
+    if (s.ended || s.pulled.includes(id)) return;
+    act({ t: "pull", id });
+    setSpent({ n: src.cost, key: Date.now() });
+    play("deliver");
+    const live = document.getElementById("live");
+    if (live) live.textContent = `${src.from}: ${src.says}`;
+  };
+  const flip = (id: string) => {
+    if (s.ended || s.switched.some((p) => p.id === id)) return;
+    act({ t: "switch", id });
+    play("block");
+  };
+  const call = () => act({ t: "call", cause: pick });
+
+  const plates = round.switches.filter((sw) => unlocked(sw, s));
+  const blanks = round.switches.length - plates.length;
+  const terms = s.pulled.map((id) => round.sources.find((x) => x.id === id)!).filter((src) => src.term);
+
+  // ---- keys: 1-6 pull, Q W E R T flip, C calls
+  useEffect(() => {
+    if (phase !== "play") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      const n = Number(k);
+      if (n >= 1 && n <= round.sources.length) pull(round.sources[n - 1].id);
+      else if (SWITCH_KEYS.includes(k) && plates[SWITCH_KEYS.indexOf(k)]) flip(plates[SWITCH_KEYS.indexOf(k)].id);
+      else if (k === "c") call();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const briefRef = useDialogFocus(`${phase}:${index}`);
+  const paperRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (phase === "play") paperRef.current?.querySelector<HTMLElement>("h2")?.focus();
+  }, [phase, index]);
+  const playing = phase === "play";
+  const frac = s.left / ROUND_MS;
+  const shiftScore = done.reduce((sum, d) => sum + d.sc.total, 0);
+
+  return (
+    <div className={`sg sgq sg-${mode} has-paper${view.dawn ? " is-dawn" : ""}`}>
+      {mode === "room" && <canvas ref={canvasRef} className="sg-canvas" aria-hidden="true" />}
+      {mode === "room" && <div ref={labelsRef} className="sg-labels" aria-hidden="true" />}
+
+      <header className="sg-top">
+        <div className="sg-brand">
+          <p>
+            <b>Project Ares</b> / Quick rounds
+          </p>
+          <h1>Still Green</h1>
+        </div>
+        <div className="sg-gauges" role="status" aria-label="Shift status">
+          <div className="sg-gauge">
+            <span>Round</span>
+            <strong>
+              {Math.min(index + 1, SHIFT_ROUNDS)} <small>of {SHIFT_ROUNDS}</small>
+            </strong>
+          </div>
+          <div className="sg-gauge">
+            <span>Shift so far</span>
+            <strong>
+              {shiftScore} <small>of {done.length * 100}</small>
+            </strong>
+          </div>
+        </div>
+        <div className="sg-tools">
+          <button className="sg-btn sg-btn-quiet" onClick={onFull}>
+            Full incident
+          </button>
+          <button className="sg-btn sg-btn-quiet sgq-wide-only" aria-pressed={mode === "flat"} onClick={() => setMode(mode === "room" ? "flat" : "room")}>
+            {mode === "room" ? "Flat view" : "Room view"}
+          </button>
+          <button className="sg-btn sg-btn-quiet" aria-pressed={sound} onClick={() => setSound(!sound)}>
+            Sound {sound ? "on" : "off"}
+          </button>
+        </div>
+      </header>
+
+      <div className="sg-left">
+        <div className="sgq-brief" aria-label="The situation">
+          <p className="sg-kicker">
+            {round.clock} · {round.title}
+          </p>
+          <p className="sgq-situation">{round.situation}</p>
+          <div className="sg-flatwall" aria-label="The wall">
+            {round.tiles.map((name) => (
+              <div key={name} className="sg-mini is-ok">
+                <span aria-hidden="true">●</span> {name} <strong>OK</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <section className="sg-paper sgq-paper" ref={paperRef} aria-label="This round" key={`${seed}:${index}`}>
+        <header className={`sgq-clock${frac <= 1 / 6 ? " is-low" : frac <= 1 / 3 ? " is-mid" : ""}`}>
+          <div>
+            <h2 tabIndex={-1}>{round.title}</h2>
+            <p>{timed ? "One minute. Evidence costs seconds." : "No running clock. Evidence still costs seconds."}</p>
+          </div>
+          <div className="sgq-time" role="timer" aria-label={`${sec} seconds left`}>
+            {spent && playing && (
+              <em key={spent.key} aria-hidden="true">
+                −{spent.n} s
+              </em>
+            )}
+            <strong>{clockFace(s.left)}</strong>
+          </div>
+          <span className="sgq-bar" aria-hidden="true">
+            <i style={{ width: `${(frac * 100).toFixed(1)}%` }} />
+          </span>
+        </header>
+
+        <div className="sg-scroll sgq-cols">
+          <div className="sgq-col">
+            <h3>Evidence</h3>
+            <ul className="sgq-sources">
+              {round.sources.map((src, i) => {
+                const got = s.pulled.includes(src.id);
+                const earns = round.switches.find((sw) => sw.needs === src.id);
+                return got ? (
+                  <li key={src.id} className={`sgq-card sgq-card-${src.kind}`}>
+                    <header>
+                      <KindTag kind={src.kind} />
+                      <strong>{src.from}</strong>
+                    </header>
+                    <p>{src.says}</p>
+                    {earns && <p className="sg-gained">▸ Earned a switch: {earns.label}</p>}
+                  </li>
+                ) : (
+                  <li key={src.id}>
+                    <button className="sg-btn sgq-source" disabled={!playing || !!s.ended} onClick={() => pull(src.id)}>
+                      <kbd>{i + 1}</kbd>
+                      <KindTag kind={src.kind} />
+                      <span>{src.from}</span>
+                      <span className="sg-cost">−{src.cost} s</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="sgq-col">
+            <h3>Switches</h3>
+            <ul className="sgq-switches">
+              {plates.map((sw, i) => {
+                const on = s.switched.some((p) => p.id === sw.id);
+                const src = round.sources.find((x) => x.id === sw.needs);
+                return (
+                  <li key={sw.id}>
+                    <button className={`sg-btn sgq-switch${sw.blunt ? " is-blunt" : sw.needs ? " is-earned" : ""}${on ? " is-on" : ""}`} disabled={!playing || !!s.ended || on} aria-pressed={on} onClick={() => flip(sw.id)}>
+                      <kbd>{SWITCH_KEYS[i]?.toUpperCase()}</kbd>
+                      <span>
+                        {sw.label}
+                        <em>{on ? "Pulled" : sw.blunt ? "Blunt. Always on the panel." : src ? `Earned by: ${src.from}` : "Always on the panel."}</em>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+              {blanks > 0 && (
+                <li className="sg-blank-plates">
+                  {blanks} blank {blanks === 1 ? "plate" : "plates"}. Evidence earns {blanks === 1 ? "it" : "them"}.
+                </li>
+              )}
+            </ul>
+
+            <h3>The call</h3>
+            <div className="sgq-call">
+              <p className="sgq-ask">{round.ask}</p>
+              <div className="sg-options" role="radiogroup" aria-label={round.ask}>
+                {terms.map((src) => (
+                  <button key={src.id} role="radio" aria-checked={pick === src.id} className={pick === src.id ? "is-picked" : ""} disabled={!playing || !!s.ended} onClick={() => setPick(src.id)}>
+                    <KindTag kind={src.kind} />
+                    <span>{src.term!.text}</span>
+                    <em>From: {src.from}</em>
+                  </button>
+                ))}
+                <button role="radio" aria-checked={pick === null} className={pick === null ? "is-picked" : ""} disabled={!playing || !!s.ended} onClick={() => setPick(null)}>
+                  <span className="sg-kind sg-kind-inferred">—</span>
+                  <span>I cannot say yet</span>
+                  <em>{terms.length === 0 ? "Nothing you hold gives you anything to say." : "Call it without a cause."}</em>
+                </button>
+              </div>
+              <button className="sg-btn sg-btn-danger sgq-callit" disabled={!playing || !!s.ended} onClick={call}>
+                <kbd>C</kbd> Call it resolved
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {phase === "intro" && (
+        <div className="sg-overlay" ref={briefRef}>
+          <div className="sg-dialog sg-briefing" role="dialog" aria-modal="true" aria-labelledby="sgq-intro-title">
+            <p className="sg-kicker">Quick rounds · {SHIFT_ROUNDS} minutes</p>
+            <h2 id="sgq-intro-title">One minute. One call.</h2>
+            <p>Five small incidents at Tidewell, a minute each. In every one of them the wall is green.</p>
+            <ol className="sgq-steps">
+              <li>
+                <strong>Pull evidence.</strong> Each pull costs seconds. Look at what kind it is: observed, reported or inferred.
+              </li>
+              <li>
+                <strong>Flip switches.</strong> The blunt ones are always on the panel. The right one is earned by evidence.
+              </li>
+              <li>
+                <strong>Call it.</strong> Say what was happening, from a card you hold. Then see what your call did.
+              </li>
+            </ol>
+            <label className="sg-check">
+              <input
+                type="checkbox"
+                checked={!timed}
+                onChange={(e) => {
+                  setTimed(!e.target.checked);
+                  writeSaved({ recent, best, timed: !e.target.checked });
+                }}
+              />
+              <span>No running clock. Evidence still costs seconds from the minute.</span>
+            </label>
+            <div className="sg-actions">
+              <button className="sg-btn" onClick={onFull}>
+                Full incident · 25–40 min
+              </button>
+              <button
+                className="sg-btn sg-btn-primary"
+                data-autofocus
+                onClick={() => {
+                  post("started", { seed });
+                  setPhase("brief");
+                }}
+              >
+                Start the shift
+              </button>
+            </div>
+            <p className="sg-fine">Prototype. Tidewell, its staff and its customers are fictional. Content to be reviewed with incident responders.</p>
+          </div>
+        </div>
+      )}
+      {phase === "brief" && (
+        <div className="sg-overlay" ref={briefRef}>
+          <div className="sg-dialog sgq-briefing" role="dialog" aria-modal="true" aria-labelledby="sgq-brief-title">
+            <p className="sg-kicker">
+              Round {index + 1} of {SHIFT_ROUNDS} · {round.clock}
+            </p>
+            <h2 id="sgq-brief-title">{round.title}</h2>
+            <p className="sg-lede">{round.situation}</p>
+            <p className="sg-muted">Every tile on the wall reads OK.</p>
+            <div className="sg-actions">
+              <button className="sg-btn sg-btn-primary" data-autofocus onClick={begin}>
+                Start the minute
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {phase === "result" && done[index] && <ResultDialog done={done[index]} index={index} onNext={next} />}
+      {phase === "summary" && <SummaryDialog done={done} best={best} onAgain={again} onFull={onFull} />}
+    </div>
+  );
+}

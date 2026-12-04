@@ -16,7 +16,7 @@ function useDialogFocus() {
   return ref;
 }
 
-export function Briefing({ onStart, onResume, canResume }: { onStart: () => void; onResume: () => void; canResume: boolean }) {
+export function Briefing({ onStart, onResume, onQuick, canResume }: { onStart: () => void; onResume: () => void; onQuick: () => void; canResume: boolean }) {
   const ref = useDialogFocus();
   return (
     <div className="sg-overlay" ref={ref}>
@@ -38,6 +38,9 @@ export function Briefing({ onStart, onResume, canResume }: { onStart: () => void
           </li>
         </ul>
         <div className="sg-actions">
+          <button className="sg-btn sg-btn-short" onClick={onQuick}>
+            Short on time? Quick rounds · 1 min each
+          </button>
           {canResume && (
             <button className="sg-btn" onClick={onResume}>
               Carry on where you left off
