@@ -1,5 +1,6 @@
 import "../ui/practice.css";
 import "./style.css";
+import { learningNotes, media, setupPreviews } from "./walkthroughs";
 import { $, esc } from "../ui/dom";
 
 // Playtest hub: one card per Party Plaza port, each opening its own page.
@@ -12,7 +13,6 @@ type Entry = Readonly<{
   remix?: string; // name of the Project Ares games-team game this remixes
   video?: string; // how-to-play recording; card shows no player until one is made
   poster?: string; // still frame shown before the video plays
-  trailer?: boolean; // the video is a 16:9 trailer, not a how-to-play recording
   quick?: string; // label for a second, shorter way to play the same game (opens the page with ?quick)
   learn?: readonly (readonly [string, string])[]; // what people learn: [lesson, how the game teaches it]; shown in the featured row
   title: string;
@@ -250,7 +250,6 @@ const GAMES: readonly Entry[] = [
     page: "stillgreen.html",
     video: "videos/still-green-trailer.mp4",
     poster: "videos/still-green-trailer.jpg",
-    trailer: true,
     title: "Still Green",
     tagline: "Every tile is green. Find out what is wrong anyway",
     origin: "an original Ares design",
@@ -472,14 +471,25 @@ function url(entry: Entry, quick = false): string {
   return query ? `${entry.page}?${query}` : entry.page;
 }
 
+function videoPlayer(entry: Entry) {
+  if (!entry.video) return "";
+  const updated = media(entry.page, entry.video);
+  const poster = updated?.poster ?? entry.poster;
+  const src = updated?.src ?? (poster ? entry.video : entry.video + "#t=1.5");
+  return `<video controls playsinline preload="${poster ? "none" : "metadata"}"
+    ${updated ? 'class="gameplay-film"' : ""} src="${src}" ${poster ? `poster="${poster}"` : ""}
+    aria-label="How to play ${esc(entry.title)}"></video>`;
+}
+
 const card = (entry: Entry, index: number) => `
   <article class="game-card" id="guide-${index}">
     <p class="kicker">${index + 1} · ${entry.remix ? `remix · ${esc(entry.minutes)}` : `from ${esc(entry.origin)} · ${esc(entry.minutes)}`}</p>
     <h2>${esc(entry.title)}</h2>
     <p class="tag">${esc(entry.tagline)}</p>
     ${entry.remix ? `<p class="credit">A remix of <b>${esc(entry.remix)}</b> by the Project Ares games team. New content, new twist.</p>` : ""}
-    ${entry.video ? `<video controls preload="metadata" ${entry.trailer ? 'class="wide"' : ""} src="${entry.poster ? entry.video : `${entry.video}#t=1.5`}" ${entry.poster ? `poster="${entry.poster}"` : ""} aria-label="${entry.trailer ? "Trailer for" : "How to play"} ${esc(entry.title)}"></video>` : ""}
+    ${videoPlayer(entry)}
     <p>${esc(entry.practises)}</p>
+    ${learningNotes(entry.page)}
     <h3>Watch for</h3>
     <ul>${entry.watch.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>
     <div class="plays">
@@ -489,10 +499,10 @@ const card = (entry: Entry, index: number) => `
   </article>`;
 const numbered = GAMES.map((entry, index) => ({ entry, index }));
 
-/* The featured row: the newest game, its trailer, and what people learn from it. */
+/* Featured gameplay and learning goals. */
 const feature = (entry: Entry, index: number) => `
   <div class="feature-top">
-    ${entry.video ? `<video controls preload="metadata" src="${entry.video}" ${entry.poster ? `poster="${entry.poster}"` : ""} aria-label="Trailer for ${esc(entry.title)}"></video>` : ""}
+    ${videoPlayer(entry)}
     <div class="feature-pitch">
       <p class="kicker">New · ${esc(entry.minutes)}</p>
       <h2>${esc(entry.title)}</h2>
@@ -547,15 +557,24 @@ latest.innerHTML = `
   </div>
   <div class="update-grid">${updates.map(([page, duration, challenge, color, path]) => {
     const { entry, index } = numbered.find(item => item.entry.page === page)!;
+    const film = media(page, entry.video)!;
     return `<article style="--accent:${color}">
+      <button type="button" class="watch-game" data-title="${esc(entry.title)}" data-movie="${film.src}" aria-label="Watch ${esc(entry.title)} gameplay">
+        <video src="${film.preview}" poster="${film.cover}" preload="none" muted loop playsinline aria-hidden="true"></video>
+        <span>▶ Watch gameplay</span>
+      </button>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>
       <h3>${esc(entry.title)}</h3>
       <small>${esc(duration)}</small>
       <p>${esc(challenge)}</p>
-      <a class="btn primary" href="${entry.page}" data-index="${index}" aria-label="Playtest ${esc(entry.title)}">Playtest →</a>
-      <a href="#guide-${index}" aria-label="About ${esc(entry.title)} and video">About &amp; video</a>
+      ${learningNotes(page)}
+      <div class="update-actions">
+        <a class="btn primary" href="${entry.page}" data-index="${index}" aria-label="Playtest ${esc(entry.title)}">Playtest →</a>
+        <a href="#guide-${index}" aria-label="About ${esc(entry.title)} and video">Full guide</a>
+      </div>
     </article>`;
   }).join("")}</div>`;
 $(".seed-row").id = "library";
 $(".hub-head").after(latest);
 latest.addEventListener("click", openGame);
+setupPreviews(latest);
