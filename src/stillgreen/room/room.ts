@@ -1,3 +1,4 @@
+import { FramePacer } from "../../ui/framePacer";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
@@ -16,6 +17,7 @@ import type { RoomApi, RoomView } from "./view";
 
 export type RoomOptions = {
   onStation(id: string): void;
+  onPerson?(id:RoomView["people"][number]["id"]):void;
   reducedMotion: boolean;
   quality: string | null;
   levers: number;
@@ -24,7 +26,7 @@ export type RoomOptions = {
 type Tier = "high" | "medium" | "low";
 const TIERS: Record<Tier, { ratio: number; samples: number; ao: boolean; bloom: boolean; shadows: boolean }> = {
   high: { ratio: 2, samples: 4, ao: true, bloom: true, shadows: true },
-  medium: { ratio: 1.5, samples: 4, ao: false, bloom: true, shadows: true },
+  medium: { ratio: 1.5, samples: 0, ao: false, bloom: true, shadows: true },
   low: { ratio: 1, samples: 0, ao: false, bloom: false, shadows: false },
 };
 
@@ -90,7 +92,9 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030509);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  const environment = new RoomEnvironment();
+  const env = pmrem.fromScene(environment, 0.04);
+  environment.dispose();
   scene.environment = env.texture;
   scene.environmentIntensity = 0.16;
   pmrem.dispose();
@@ -138,25 +142,40 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
 
   // ---- quality
   const forced = opts.quality === "high" || opts.quality === "medium" || opts.quality === "low" ? (opts.quality as Tier) : null;
-  let tier: Tier = forced ?? ((navigator.hardwareConcurrency ?? 8) <= 4 ? "medium" : "high");
+  // Software WebGL can take seconds per frame before the normal quality sampler warms up.
+  const gl = renderer.getContext();
+  const debug = gl.getExtension("WEBGL_debug_renderer_info");
+  const software = debug && /swiftshader|llvmpipe|software renderer|microsoft basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+  let tier: Tier = forced ?? (software ? "low" : (navigator.hardwareConcurrency ?? 8) <= 4 ? "medium" : "high");
   const casters: THREE.Light[] = [];
   scene.traverse((o) => {
     const light = o as THREE.Light;
     if (light.isLight && light.castShadow) casters.push(light);
   });
+  const pace = new FramePacer();
+  let dirty = true;
+  let constrained = false;
   let width = 0;
   let height = 0;
   const resize = () => {
     const w = Math.max(2, canvas.clientWidth);
     const h = Math.max(2, canvas.clientHeight);
     const cfg = TIERS[tier];
-    const ratio = Math.min(window.devicePixelRatio || 1, cfg.ratio);
+    // Bound full-screen post-processing buffers on retina and 4K screens.
+    const budget = tier === "high" ? 3_200_000 : tier === "medium" ? 2_100_000 : constrained ? 650_000 : 1_200_000;
+    const ratio = Math.min(window.devicePixelRatio || 1, cfg.ratio, software && !forced ? .78 : 2,
+      forced ? Infinity : Math.sqrt(budget / (w * h)));
+    dirty = true;
     width = w;
     height = h;
-    renderer.setPixelRatio(ratio);
-    renderer.setSize(w, h, false);
-    composer.setPixelRatio(ratio);
-    composer.setSize(w, h);
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
+    if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) renderer.setSize(w, h, false);
+    if (tier !== "low") {
+      composer.setPixelRatio(ratio);
+      composer.setSize(w, h);
+    } else {
+      composer.setSize(4, 4);
+    }
     const aspect = w / h;
     camera.aspect = aspect;
     // Keep the horizontal view on narrow windows.
@@ -165,6 +184,9 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
   };
   const applyTier = () => {
     const cfg = TIERS[tier];
+    // Refraction renders the office twice. Use tinted glass on lower tiers.
+    set.glass.setRefraction(tier === "high");
+    renderer.transmissionResolutionScale = .5;
     gtao.enabled = cfg.ao;
     bloom.enabled = cfg.bloom;
     for (const light of casters) light.castShadow = cfg.shadows;
@@ -237,29 +259,43 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
   let frames = 0;
   let spent = 0;
   let warm = 0;
+  let stalled = 0;
 
   const frame = (now: number) => {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
-    const raw = (now - last) / 1000;
-    const dt = Math.min(0.05, Math.max(0, raw));
+    if (document.hidden || !width) return;
+    if (!dirty && opts.reducedMotion && station !== "table") return;
+    const moving = pos.distanceToSquared(goalPos) > .0001 || Math.abs(shiftGoal - shift) > .001;
+    if (!dirty && !pace.ready(now, moving || station === "voices" || station === "table" ? 60 : 30)) return;
+    const raw = dirty ? 1 / 60 : (now - last) / 1000;
+    dirty = false;
+    const dt = Math.min(0.1, Math.max(0, raw));
     last = now;
     t += dt;
-    if (!width) return;
 
-    if (!forced && tier !== "low" && raw < 0.5) {
-      warm += raw;
-      if (warm > 2.5) {
-        frames += 1;
-        spent += raw;
-        if (frames >= 70) {
-          if (spent / frames > 1 / 34) {
-            tier = tier === "high" ? "medium" : "low";
-            applyTier();
-            warm = 0;
+    // React to sustained misses quickly, ignoring individual shader compiles
+    // or a single long interval after switching tabs.
+    if (!forced && !constrained) {
+      stalled = raw > .065 ? stalled + 1 : 0;
+      if (stalled >= 5) {
+        constrained = tier === "low";
+        tier = "low";
+        frames = spent = stalled = warm = 0;
+        applyTier();
+      } else if (tier !== "low" && raw < .2) {
+        warm += raw;
+        if (warm > .8) {
+          frames += 1;
+          spent += raw;
+          if (frames >= 30) {
+            if (spent / frames > 1 / 25) {
+              tier = tier === "high" ? "medium" : "low";
+              applyTier();
+              warm = 0;
+            }
+            frames = spent = 0;
           }
-          frames = 0;
-          spent = 0;
         }
       }
     }
@@ -292,7 +328,8 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
     set.panel.update(dt, opts.reducedMotion);
     model.update(dt, t);
     film.uniforms.time.value = opts.reducedMotion ? 0 : t;
-    composer.render(dt);
+    if (tier === "low") renderer.render(scene, camera);
+    else composer.render(dt);
 
     camera.updateMatrixWorld();
     for (const h of hots) place(h.node, h.at, station === null, true);
@@ -312,6 +349,7 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
 
   return {
     update(next) {
+      dirty = true;
       view = next;
       set.wall.set(next);
       set.glass.set(next);
@@ -323,7 +361,11 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
       for (const p of next.people) {
         let node = personTags.get(p.id);
         if (!node) {
-          node = el("div", "sg-tag");
+          node = el(opts.onPerson?"button":"div", "sg-tag");
+          if(opts.onPerson){
+            node.tabIndex=-1;
+            node.addEventListener("click",()=>opts.onPerson?.(p.id));
+          }
           node.style.opacity = "0";
           labels.append(node);
           personTags.set(p.id, node);
@@ -346,6 +388,7 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
       }
     },
     focus(next, instant) {
+      dirty = true;
       station = next && VIEWS[next] ? next : null;
       const v = VIEWS[station ?? "overview"];
       goalPos.copy(v.pos);
@@ -370,8 +413,9 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
         }
       });
       env.dispose();
+      for (const pass of composer.passes) pass.dispose();
       composer.dispose();
-      target.dispose();
+      renderer.renderLists.dispose();
       renderer.dispose();
     },
   };

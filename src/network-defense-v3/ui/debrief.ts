@@ -1,3 +1,4 @@
+import { FramePacer } from "../../ui/framePacer";
 import { $, esc, pct, type Settings } from "../../ui/dom";
 import { afterMotion, confetti, countUp, motionOK, sfx } from "../../ui/juice";
 import { CHECKPOINTS, MAX_ATTEMPTS, SCENARIO_TITLE, TICKS_PER_SECOND, buildFlows, buildRounds } from "../data/scenario";
@@ -159,6 +160,7 @@ export function renderDebrief(summary: RunSummary, settings: Settings, host: Are
   // ---------- replays ----------
   type Replay = { round: number; state: GameState; canvas: HTMLCanvasElement; effects: Effect[]; seen: Map<number, TokenState>; acc: number; playing: boolean; shakeUntil: number; ended: boolean };
   let replay: Replay | null = null;
+  const pace = new FramePacer();
   let raf = 0;
   let last = performance.now();
   let stopped = false;
@@ -224,6 +226,7 @@ export function renderDebrief(summary: RunSummary, settings: Settings, host: Are
     }
     const canvas = document.querySelector<HTMLCanvasElement>(`[data-replay-canvas='${record.round}']`)!;
     replay = { round: record.round, state: replayState(record), canvas, effects: [], seen: new Map(), acc: 0, playing: true, shakeUntil: 0, ended: false };
+    resume();
     setToggle(record.round, "❚❚ Pause", false);
     const caption = document.querySelector<HTMLElement>(`[data-replay-caption='${record.round}']`)!;
     caption.textContent = `Wave ${record.attempt + 1}: ${counts(record.stats, state)}`;
@@ -232,7 +235,12 @@ export function renderDebrief(summary: RunSummary, settings: Settings, host: Are
   };
 
   const frame = (now: number): void => {
-    if (stopped) return;
+    raf = 0;
+    if (stopped || !replay || !replay.playing) return;
+    if (!pace.ready(now, 30)) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const r = replay;
@@ -261,9 +269,13 @@ export function renderDebrief(summary: RunSummary, settings: Settings, host: Are
         setToggle(r.round, "Replay ended", true);
       }
     }
-    raf = requestAnimationFrame(frame);
+    if (r && (!r.ended || r.effects.length)) raf = requestAnimationFrame(frame);
   };
-  raf = requestAnimationFrame(frame);
+  function resume() {
+    last = performance.now();
+    pace.reset();
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
 
   const root = $("#debrief");
   const onClick = (event: Event): void => {
@@ -278,6 +290,7 @@ export function renderDebrief(summary: RunSummary, settings: Settings, host: Are
     const toggle = target.closest<HTMLElement>("[data-replay-toggle]");
     if (toggle && replay && Number(toggle.dataset.replayToggle) === replay.round && !replay.ended) {
       replay.playing = !replay.playing;
+      if (replay.playing) resume();
       toggle.textContent = replay.playing ? "❚❚ Pause" : "▶ Play";
     }
   };

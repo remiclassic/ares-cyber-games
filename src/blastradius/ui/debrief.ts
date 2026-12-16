@@ -1,3 +1,4 @@
+import { medals } from "../../ui/medals";
 import { $, esc } from "../../ui/dom";
 import { summarize } from "../sim/engine";
 import type { GameState, Summary } from "../sim/types";
@@ -27,6 +28,11 @@ export function renderDebrief(state: GameState, handlers: { retry: () => void })
         <h2 id="debrief-title" tabindex="-1">Scope score ${summary.total}<small>/100</small></h2>
         <p class="muted">Decision quality only. Time taken (${minutes}:${String(seconds).padStart(2, "0")}) is shown for reference and never scored.</p>
       </header>
+      ${medals("blastradius",summary.total,[
+        ["Full containment", "Isolate every compromised host.", summary.missedCompromised === 0],
+        ["Keep the lights on", "Keep every clean host online.", summary.overIsolated === 0],
+        ["Prove it", "Support every decision with evidence.", summary.unsupported === 0],
+      ])}
       <div class="score-grid wide">
         ${tile("Containment", summary.containment, 40, "Compromised hosts isolated")}
         ${tile("Continuity", summary.continuity, 30, "Clean hosts kept running, critical ones weighted ×3")}

@@ -1,6 +1,7 @@
+import { scene } from "../ui/scene";
 import "../ui/practice.css";
 import "./style.css";
-import { setSoundEnabled } from "../ui/audio";
+import { setSoundEnabled, soundSwitch } from "../ui/audio";
 import { $, esc, loadSettings, saveSettings } from "../ui/dom";
 import { addHelpButton, showTutorial, type TutorialPage } from "../ui/tutorial";
 import { SCENARIO } from "./data/scenario";
@@ -17,7 +18,7 @@ const host = createDefenseHost();
 const params = new URLSearchParams(location.search);
 const seed = params.get("seed") ?? Math.random().toString(36).slice(2, 8);
 let attempt = 0;
-const started = performance.now();
+let started = performance.now();
 
 $("#logo").innerHTML = LOGO;
 $("#tip-icon").innerHTML = ICONS.layers;
@@ -53,6 +54,7 @@ function tutorialPages(retry: boolean): TutorialPage[] {
     {
       title: "Your mission",
       body: `
+        ${scene("defense")}
         <p class="tut-lead">Attackers are coming for <strong>${esc(SCENARIO.crownJewels.toLowerCase())}</strong> at ${esc(SCENARIO.org)}. You are the security architect: you choose which defences to buy, before each attack.</p>
         <ol class="tut-moves">
           <li><span><b>The week has ${SCENARIO.waves.length} waves</b>: ${SCENARIO.waves.map((wave) => esc(wave.title.split(":")[0])).join(", ")}.<span class="how">Each wave brings new attack campaigns and a little more budget.</span></span></li>
@@ -64,14 +66,14 @@ function tutorialPages(retry: boolean): TutorialPage[] {
     {
       title: "Reading the board",
       body: `
-        <p>The middle of the screen is the <strong>attack chain</strong>. Every attack has to get through all five stages, left to right, to reach the crown jewels.</p>
+        <p>Select any building to see what can happen there and deploy a defense. Open <strong>Detailed grid</strong> to compare techniques. Every attack has to get through all five stages, left to right, to reach the crown jewels.</p>
         <div class="tut-ex">
           <div class="row">${SCENARIO.stages.map((stage, index) => `${index ? '<span class="arrow">→</span>' : ""}<span class="tag">${esc(stage.name)}</span>`).join("")}<span class="arrow">→</span><span class="tag hot">Crown jewels</span></div>
         </div>
         <div class="tut-legend">
-          <div><span class="tut-ico box">A</span><span><b>Each row is one campaign</b>One attacker crew, with its plan written out stage by stage.</span></div>
-          <div><span class="tut-ico box">1 2</span><span><b>Numbers are its preferences</b>Where a cell lists several techniques, the attacker tries 1 first, then 2 if 1 is blocked.</span></div>
-          <div><span class="tut-ico box">${ICONS.block}</span><span><b>Struck-through means blocked</b>When a control you bought blocks a technique, it is crossed out and the control's name appears beside it.</span></div>
+          <div><span class="tut-ico box">A</span><span><b>Each lane is one campaign</b>One attacker crew, with its plan written out stage by stage.</span></div>
+          <div><span class="tut-ico box">1 2</span><span><b>Grid numbers show preferences</b>Where a cell lists several techniques, the attacker tries 1 first, then 2 if 1 is blocked.</span></div>
+          <div><span class="tut-ico box">${ICONS.block}</span><span><b>Green shields show blocked stages</b>When a control you bought blocks a technique, it is crossed out and the control's name appears beside it.</span></div>
           <div><span class="tut-ico box">${ICONS.credits}</span><span><b>Top right: credits, friction, wave</b>What you can still spend, and how much disruption the business will accept.</span></div>
         </div>`,
     },
@@ -126,6 +128,7 @@ function bindSettings(root: HTMLElement): void {
       settings[key] = (event.target as HTMLInputElement).checked;
       saveSettings(settings);
       setSoundEnabled(settings.sound);
+      syncSound();
     });
   bind("#opt-sound", "sound");
   bind("#opt-motion", "reducedMotion");
@@ -138,17 +141,9 @@ function briefing(retry = false): void {
     host.record({ verb: "retried", object: SCENARIO.id, result: { attempt } });
   }
   show("game");
+  started = performance.now();
   game.start(seed, attempt);
-  const pages = tutorialPages(retry);
-  showTutorial({
-    kicker: `${SCENARIO.title} · How to play`,
-    pages,
-    // A retry opens on the last page: the scoring reminder and the retry note.
-    startAt: retry ? pages.length - 1 : 0,
-    startLabel: retry ? "Plan again" : "Start planning",
-    onStart: () => $("#intel").querySelector<HTMLElement>("h2")?.focus(),
-    onLastPage: bindSettings,
-  });
+
 }
 
 addHelpButton(() => {
@@ -156,4 +151,8 @@ addHelpButton(() => {
   showTutorial({ kicker: `${SCENARIO.title} · How to play`, pages: tutorialPages(false), startLabel: "Back to the game", midGame: true, onStart: () => {}, onLastPage: bindSettings });
 });
 
+const syncSound=soundSwitch($(".top .title"),enabled=>{
+  settings.sound=enabled;
+  saveSettings(settings);
+});
 briefing();

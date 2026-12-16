@@ -1,4 +1,16 @@
 /* Blast Radius: the network map. The shell is src/ui/practice.css. */
+.hypotheses { display:grid; gap:7px; padding:12px; background:linear-gradient(140deg,#272446,#111b34); border:1px solid #786aa9; border-radius:12px }
+.hypotheses strong,.hypotheses p { color:#ffe19b }
+.hypotheses small { color:#d3dcf7; line-height:1.45 }
+.hypotheses div { display:flex; flex-wrap:wrap; gap:6px }
+.hypotheses .btn { font-size:.8rem; padding:7px }
+.map .host.suspect .disc::after { content:""; position:absolute; inset:-8px; border:2px dashed #ffcf64; border-radius:50%; box-shadow:0 0 18px #ffcf6488 }
+.map .host .disc { position:relative }
+.map::before { content:""; position:absolute; inset:0; background:repeating-radial-gradient(circle at center,transparent 0 74px,#719efe15 75px 76px); pointer-events:none }
+@media(prefers-reduced-motion:no-preference) {
+  html:not(.reduce-motion) .map .links line.lit { stroke-dasharray:10 5; animation:signal-flow 1.5s linear infinite }
+}
+@keyframes signal-flow { to { stroke-dashoffset:-45 } }
 /* ---------- map ---------- */
 .board { overflow: hidden; }
 #map-legend { text-transform: none; }

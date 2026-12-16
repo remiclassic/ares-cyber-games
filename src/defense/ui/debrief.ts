@@ -1,3 +1,4 @@
+import { medals } from "../../ui/medals";
 import { $, esc } from "../../ui/dom";
 import { control, summarize, technique } from "../sim/engine";
 import type { GameState, Summary } from "../sim/types";
@@ -38,6 +39,11 @@ export function renderDebrief(state: GameState, handlers: { retry: () => void })
         <h2 id="debrief-title" tabindex="-1">Defense score ${summary.total}<small>/100</small></h2>
         <p class="muted">Damage taken ${summary.damage} of a possible ${summary.maxDamage}. ${summary.resilient} of ${summary.campaigns} stops were resilient.</p>
       </header>
+      ${medals("defense",summary.total,[
+        ["No foothold", "Finish every wave without damage.", summary.damage === 0],
+        ["Second line", "Survive a single control failure in every campaign.", summary.resilient === summary.campaigns],
+        ["Low friction", "Stay within the friction limit every wave.", state.records.every(r => r.score.frictionUsed <= r.score.frictionAllowance)],
+      ])}
       <div class="score-grid wide three">
         ${tile("Outcome", summary.outcome, 50, "Damage avoided, footholds included")}
         ${tile("Depth", summary.depth, 25, "Stops that survive any one control failing")}

@@ -52,7 +52,7 @@ export function std(color: number, roughness = 0.8, metalness = 0, extra: THREE.
 }
 
 export function box(parent: THREE.Object3D, w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, radius = 0): THREE.Mesh {
-  const geo = radius > 0 ? new RoundedBoxGeometry(w, h, d, 3, Math.min(radius, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
+  const geo = radius > 0 ? new RoundedBoxGeometry(w, h, d, radius < .03 ? 1 : 2, Math.min(radius, w / 2.01, h / 2.01, d / 2.01)) : new THREE.BoxGeometry(w, h, d);
   const mesh = new THREE.Mesh(geo, material);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
@@ -468,9 +468,13 @@ function buildGlass(root: THREE.Group) {
 
   const deskMat = std(0x161b21, 0.6, 0.2);
   const chairMat = std(0x101317, 0.7, 0.1);
-  const skin = std(0x8a6a58, 0.8);
+  const hairColours=[0x292332,0x271f22,0x151d28,0x78452f,0x5e5e65];
+  const trousers=std(0x1b2532);
+  const keys=std(0x374857);
+  const lightStrip=new THREE.MeshBasicMaterial({color:0x8ad8dd});
+  let elapsed=0;
   const cloth = [0x3b4654, 0x54463c, 0x34503f, 0x44395c, 0x55492f];
-  type Seat = { id: string; z: number; figure: THREE.Group; legs: THREE.Mesh; lamp: THREE.PointLight; bulb: THREE.MeshBasicMaterial; screen: THREE.MeshBasicMaterial; at: number; lit: number; goal: number; online: boolean };
+  type Seat = { id: string; z: number; figure: THREE.Group; pose: (amount:number,time:number) => void; lamp: THREE.PointLight; bulb: THREE.MeshBasicMaterial; screen: THREE.MeshBasicMaterial; at: number; lit: number; goal: number; online: boolean };
   const seats: Seat[] = [];
   const order = ["ama", "noor", "jun", "callum", "dale"];
   order.forEach((id, i) => {
@@ -490,48 +494,103 @@ function buildGlass(root: THREE.Group) {
     const lamp = new THREE.PointLight(0xffc48a, 0, 4.6, 1.6);
     lamp.position.set(x + 2.05, 1.25, z - 0.38);
     g.add(lamp);
-    // A person: standing height, sunk through the floor while seated.
+    // Local +X faces the monitor. Each limb pivots at its joint, in metres.
     const figure = new THREE.Group();
-    const body = std(cloth[i], 0.85);
-    const part = (geo: THREE.BufferGeometry, mat: THREE.Material, y: number) => {
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.y = y;
-      mesh.receiveShadow = true;
-      figure.add(mesh);
-      return mesh;
+    const skin=std([0x8b5945,0xc58667,0xd9a482,0xd6a485,0x97624c][i]);
+    const hair=std(hairColours[i]);
+    const body=std(cloth[i]);
+    const joint=(parent:THREE.Object3D,x:number,y:number,z:number)=>{
+      const pivot=new THREE.Group();
+      pivot.position.set(x,y,z);
+      parent.add(pivot);
+      return pivot;
     };
-    const legs = part(new THREE.CapsuleGeometry(0.13, 0.62, 4, 12), body, 0.44);
-    part(new THREE.CapsuleGeometry(0.18, 0.4, 6, 14), body, 1.14);
-    part(new THREE.SphereGeometry(0.11, 16, 12), skin, 1.66);
+    const torso=joint(figure,0,0,0);
+    box(torso,.25,.55,.36,body,0,.28,0,.09);
+    cyl(torso,.062,.075,.1,skin,0,.57,0,12);
+    const head=joint(torso,0,.62,0);
+    box(head,.204,.252,.192,skin,.016,.09,0,.075);
+    box(head,.225,.116,.212,hair,-.004,.175,0,.055);
+    box(head,.068,i%2?.18:.25,.198,hair,-.074,.08,0,.032);
+    if(i===0 || i===3)box(head,.105,.125,.13,hair,-.135,.15,0,.05);
+    box(head,.04,.052,.04,skin,.118,.068,0,.018);
+    // ID badge, keyboard, a screen stand and a desk tray.
+    box(torso,.014,.092,.064,keys,.13,.34,-.068);
+    box(torso,.015,.017,.049,lightStrip,.133,.36,-.068);
+    box(g,.145,.016,.42,keys,x+1.91,.774,z);
+    for(let j=0;j<4;j++)box(g,.014,.005,.38,deskMat,x+1.86+.029*j,.784,z);
+    box(g,.05,.16,.06,chairMat,x+2.29,.84,z);
+    box(g,.2,.014,.25,chairMat,x+2.25,.77,z);
+    box(g,.14,.03,.1,keys,x+1.94,.78,z+.34,.012);
+    const limbs=[-1,1].map(side=>{
+      box(head,.021,.023,.028,hair,.113,.103,.045*side,.007);
+      const shoulder=joint(torso,0,.48,.205*side);
+      box(shoulder,.112,.32,.108,body,0,-.13,0,.05);
+      const elbow=joint(shoulder,0,-.27,0);
+      box(elbow,.09,.24,.09,body,0,-.108,0,.04);
+      box(elbow,.078,.119,.08,skin,0,-.26,0,.034);
+      const hip=joint(figure,0,0,side*.087);
+      box(hip,.157,.443,.148,trousers,0,-.176,0,.064);
+      const knee=joint(hip,0,-.391,0);
+      box(knee,.117,.414,.114,trousers,0,-.195,0,.048);
+      box(knee,.219,.095,.12,chairMat,.047,-.402,0,.038);
+      return {side,shoulder,elbow,hip,knee};
+    });
+    const pose=(a:number,t:number)=>{
+      const rise=Math.min(1,a*4);
+      const walk=Math.max(0,(a-.25)/.75);
+      const stride=Math.sin(walk*Math.PI*4)*Math.sin(walk*Math.PI);
+      figure.position.set(x+1.6-walk*1.19, .565+.285*rise+.025*Math.abs(stride),z+.36*Math.sin(Math.PI*walk));
+      figure.rotation.y=-Math.PI*Math.min(1,a*2);
+      torso.rotation.z=-.095*(1-rise)+.012*Math.sin(t*2+i);
+      head.rotation.y=.18*Math.sin(t*.95+i);
+      head.rotation.z=-.15*(1-rise)+.065*Math.sin(t*2.5+i);
+      for(const {side,shoulder,elbow,hip,knee} of limbs) {
+        const step=stride*side;
+        hip.rotation.z=(1-rise)*1.48+step*.47;
+        knee.rotation.z=-(1-rise)*1.57-Math.max(0,step)*.53;
+        const wave=side===1?Math.max(0,walk*5-4):0;
+        shoulder.rotation.z=(1-rise)*.29-step*.36+wave*1.87;
+        shoulder.rotation.x=-side*(.09+wave*.32);
+        elbow.rotation.z=(1-rise)*(.99+.085*Math.sin(t*10+side+i))+.17+wave*(1+.25*Math.sin(3*t));
+      }
+    };
     figure.visible = false;
     g.add(figure);
     box(g, 0.05, 0.5, 0.44, chairMat, x + 1.36, 0.82, z, 0.02);
     box(g, 0.44, 0.05, 0.44, chairMat, x + 1.56, 0.5, z, 0.02);
     box(g, 0.05, 0.48, 0.05, chairMat, x + 1.56, 0.24, z);
-    seats.push({ id, z, figure, legs, lamp, bulb, screen, at: 0, lit: 0, goal: 0, online: false });
+    seats.push({ id, z, figure, pose, lamp, bulb, screen, at: 0, lit: 0, goal: 0, online: false });
   });
 
   return {
     seats,
+    setRefraction(enabled: boolean) {
+      pane.material.transmission = enabled ? 1 : 0;
+      pane.material.transparent = !enabled;
+      pane.material.opacity = enabled ? 1 : .085;
+      pane.material.depthWrite = enabled;
+      pane.material.needsUpdate = true;
+    },
     set(view: RoomView) {
       let n = 0;
       for (const seat of seats) {
         const p = view.people.find((v) => v.id === seat.id);
         seat.online = !!p?.online;
-        seat.goal = p?.waiting ? 1 : 0;
+        seat.goal = p?.online && (p.waiting || view.interview === p.id) ? 1 : 0;
         if (seat.online) n += 1;
       }
       office.intensity = 0.12 + n * 0.1;
     },
     update(dt: number, instant: boolean) {
+      if (!instant) elapsed+=dt;
       const k = instant ? 1 : 1 - Math.exp(-dt * 2.2);
       for (const seat of seats) {
-        seat.at += (seat.goal - seat.at) * k;
+        seat.at = instant ? seat.goal : seat.at + THREE.MathUtils.clamp(seat.goal-seat.at,-dt*.58,dt*.58);
         seat.lit += ((seat.online ? 1 : 0) - seat.lit) * k;
         seat.figure.visible = seat.lit > 0.04;
         // Someone who wants you stands up and comes to the glass.
-        seat.figure.position.set(x + 1.6 - seat.at * 1.22, -0.42 * (1 - seat.at), seat.z);
-        seat.legs.visible = seat.at > 0.3;
+        if(seat.figure.visible)seat.pose(seat.at,instant?0:elapsed);
         seat.lamp.intensity = seat.lit * 4.2;
         seat.bulb.color.setRGB(seat.lit * 5, seat.lit * 3.4, seat.lit * 1.9);
         seat.screen.color.setRGB(0.03 + seat.lit * 0.2, 0.05 + seat.lit * 0.36, 0.08 + seat.lit * 0.6);
@@ -540,7 +599,8 @@ function buildGlass(root: THREE.Group) {
     anchor(id: string, out: THREE.Vector3): boolean {
       const seat = seats.find((v) => v.id === id);
       if (!seat) return false;
-      out.set(x - 0.05, 2.02, seat.z);
+      out.copy(seat.figure.position);
+      out.y += 1.03;
       return true;
     },
   };

@@ -1,0 +1,3 @@
+.flight-unit { position:absolute; display:grid; place-items:center; pointer-events:none; z-index:5; aspect-ratio:1; color:#92f4ff }
+.flight-unit canvas { display:block; width:100%; height:100%; filter:drop-shadow(0 6px 4px #010818aa) drop-shadow(0 0 6px #67dafa4d) }
+.flight-unit::after { content:""; position:absolute; bottom:0; width:48%; height:6%; border-radius:50%; background:#03122680; filter:blur(3px); z-index:-1 }

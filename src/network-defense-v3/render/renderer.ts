@@ -51,6 +51,7 @@ export type View = {
   segmentBuiltAt: number | null;
   shakeUntil: number;
   compact?: boolean;
+  skipBloom?: boolean;
   insets?: Insets;
 };
 
@@ -201,7 +202,12 @@ function drawStatic(ctx: CanvasRenderingContext2D, layout: Layout, view: View): 
     const c = cached.getContext("2d")!;
     c.scale(view.dpr, view.dpr);
     paintStatic(c, layout, view);
-    if (staticCache.size > 6) staticCache.clear();
+    // Keep only two full boards plus the smaller replay thumbnails.
+    if (staticCache.size >= 4) staticCache.delete(staticCache.keys().next().value!);
+    if (!view.compact) {
+      const full = [...staticCache.keys()].filter(k => k.endsWith(":0"));
+      if (full.length >= 2) staticCache.delete(full[0]);
+    }
     staticCache.set(key, cached);
   }
   ctx.drawImage(cached, 0, 0, view.width, view.height);
@@ -246,6 +252,26 @@ function paintStatic(c: CanvasRenderingContext2D, layout: Layout, view: View): v
     const fade = Math.max(0.16, 1 - (dist - G / 2) / (reach + 4));
     c.globalAlpha = fade;
     const box = isoBox(c, layout, b.gx, b.gy, b.w, b.d, b.h, "#17305e", "#0e2146", "#091733");
+    // Parapets, lit service sheds and antenna masts on the skyline.
+    if(!view.compact && b.h>th*1.2){
+      c.save();
+      c.translate(0,-b.h);
+      isoBox(c,layout,b.gx+.16,b.gy+.15,b.w*.51,b.d*.49,th*.16,"#365984","#193465","#13294f");
+      const roof=gridToScreen(layout,b.gx+.26,b.gy+.26);
+      if(b.h>th*2.8){
+        c.strokeStyle="#769dcc";
+        c.lineWidth=1.5;
+        c.beginPath();
+        c.moveTo(roof.x,roof.y);
+        c.lineTo(roof.x,roof.y-th*.77);
+        c.stroke();
+        c.fillStyle="#ff9567";
+        c.shadowColor="#ff7050";
+        c.shadowBlur=6;
+        c.fillRect(roof.x-1.5,roof.y-th*.77,3,3);
+      }
+      c.restore();
+    }
     // Lit roof edge.
     c.strokeStyle = "rgba(110, 180, 255, 0.45)";
     c.lineWidth = 1;
@@ -1230,6 +1256,35 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: GameState, view:
   if (ghost) drawFence(ctx, layout, view, ghost, "back", true);
   const labels: LabelJob[] = [];
   drawNodes(ctx, state, layout, view, labels);
+  // Show the physical route while examining a source. This preview never uses
+  // the hidden policy answer or predicts the filtering outcome.
+  if(view.focusFlow && state.phase==="planning"){
+    const flow=buildFlows(state.variant)[view.focusFlow];
+    const path=findPath(state.links,flow.origin,flow.dest);
+    if(path){
+      const points = path.slice(1).flatMap((to,i)=>linkPolyline(path[i],to));
+      const line = toScreen(layout,points);
+      for (const p of line) p.y -= layout.th * .6;
+      ctx.save();
+      ctx.lineCap="round";
+      ctx.lineWidth=7;
+      ctx.strokeStyle="#192346";
+      strokePath(ctx,line);
+      ctx.lineWidth=4;
+      ctx.strokeStyle="#ffdb67";
+      ctx.shadowBlur=12;
+      ctx.shadowColor="#ffab33";
+      ctx.setLineDash([3,14]);
+      ctx.lineDashOffset=view.reducedMotion?0:-view.time/14;
+      strokePath(ctx,line);
+      const spot=pointAlong(line,view.reducedMotion ? .5 : (view.time%2000)/2000);
+      ctx.beginPath();
+      ctx.arc(spot.x,spot.y,6,0,Math.PI*2);
+      ctx.fillStyle="#fff4b2";
+      ctx.fill();
+      ctx.restore();
+    }
+  }
   drawTokens(ctx, state, layout, view);
   if (boundary && !ghost) drawFence(ctx, layout, view, boundary, "front", false);
   if (ghost) drawFence(ctx, layout, view, ghost, "front", true);
@@ -1237,7 +1292,7 @@ export function drawScene(ctx: CanvasRenderingContext2D, state: GameState, view:
   drawEffects(ctx, layout, view);
   ctx.restore();
   // Bloom before the labels, so text stays crisp.
-  if (!view.compact) drawBloom(ctx);
+  if (!view.compact && !view.skipBloom) drawBloom(ctx);
   drawLabels(ctx, labels, layout);
   return layout;
 }

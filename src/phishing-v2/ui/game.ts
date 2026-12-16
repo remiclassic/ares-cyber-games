@@ -1,3 +1,5 @@
+import { effect } from "../../ui/audio";
+
 import { announce, esc, isModalOpen } from "../../ui/dom";
 import { afterMotion, burst, countUp, floatText, retrigger, sfx, shake } from "../../ui/juice";
 import { isTutorialOpen, renderNextStep, type NextStep } from "../../ui/tutorial";
@@ -95,6 +97,31 @@ export class GameController {
     private readonly host: () => DrillHost,
     private readonly callbacks: GameCallbacks,
   ) {
+    let clue:string|undefined;
+    const clear=()=>{clue=undefined; this.root.classList.remove("pinning")};
+    this.root.addEventListener("dragstart",event=>{
+      if(this.state?.phase!=="inspect")return;
+      const el=(event.target as Element).closest<HTMLElement>("[data-cue-card],[data-cue]");
+      clue=el?.dataset.cueCard ?? el?.dataset.cue;
+      if(!clue || !event.dataTransfer)return;
+      event.dataTransfer.setData("text/plain",clue);
+      event.dataTransfer.effectAllowed="copy";
+      this.root.classList.add("pinning");
+    });
+    this.root.addEventListener("dragend",clear);
+    this.root.addEventListener("dragover",event=>{
+      if(clue && (event.target as Element).closest("#p2-slots"))event.preventDefault();
+    });
+    this.root.addEventListener("drop",event=>{
+      const id=clue;
+      clear();
+      if(!id || this.state?.phase!=="inspect" || !(event.target as Element).closest("#p2-slots"))return;
+      event.preventDefault();
+      if(this.state.evidence.includes(id))return;
+      if(this.state.evidence.length>=MAX_EVIDENCE){announce("Remove a clue first.");sfx("drop");return}
+      if(!this.state.inspected.includes(id))this.inspect(id,"message");
+      this.toggleEvidence(id);
+    });
     this.root.addEventListener("click", (event) => this.onClick(event));
     document.addEventListener("keydown", (event) => this.onKey(event));
   }
@@ -277,9 +304,44 @@ export class GameController {
       .join("");
     const waiting = state.order.length - visible.length;
     this.root.querySelector("#p2-inbox")!.innerHTML = `
+      <div class="p2-partner"></div>
       <div class="p2-panel-head">${icon("mail")}<h2>Inbox</h2><span>Batch ${batch} of 3</span></div>
       <ol class="p2-list">${items}</ol>
       <p class="p2-inbox-foot">${waiting > 0 ? `${waiting} more on the way` : "Last batch"} · ${esc(state.scenario.inbox)}</p>`;
+    this.scanDesk();
+  }
+
+  private scannerObserver?: IntersectionObserver;
+  private scanDesk():void {
+    const state = this.state!;
+    const desk = this.root.querySelector<HTMLElement>(".p2-partner")!;
+    const outcome = this.decision?.quality;
+    const pinned = state.evidence.length > 0;
+    const cues = this.message.cues;
+    desk.innerHTML = `<div class="scanner-scene"></div>
+      <div class="scanner-tools"><strong>${outcome ? "Case reviewed" : "Scan clues"} · ${state.inspected.length}/${cues.length}</strong>
+      <div>${cues.map(c=>{
+        const picked = state.evidence.includes(c.id);
+        const found = state.inspected.includes(c.id);
+        return `<button class="${picked?"pinned":found?"found":""}" type="button" data-inspect="${esc(c.id)}" title="${esc(c.label)}" aria-label="Scan ${esc(c.label)}${picked?", pinned":found?", inspected":""}" ${state.phase!=="inspect"?"disabled":""}>${icon(CUE_ICON[c.kind])}${picked?"★":found?"✓":""}</button>`;
+      }).join("")}</div></div>`;
+    const stage=desk.querySelector<HTMLElement>(".scanner-scene")!;
+    const mood = outcome === "correct" ? "win" : outcome ? "miss" : state.inspected.length ? "scan" : "idle";
+    this.scannerObserver?.disconnect();
+    this.scannerObserver = new IntersectionObserver(([entry], observer) => {
+      if (!entry.isIntersecting || !stage.isConnected) return;
+      observer.disconnect();
+      void Promise.all([import("../../ui/diorama"), import("../../ui/flight")]).then(
+        ([{project, cyan, mint, gold, coral}, {fly}]) => {
+          if (!stage.isConnected) return;
+          const color = outcome === "wrong" ? coral : outcome === "partial" ? gold : outcome || pinned ? mint : cyan;
+          stage.innerHTML = '<span class="flight-unit" aria-hidden="true">◎</span>';
+          project(stage, [{model:"pad", x:50, y:83, color}], [], (w,h) => Math.min(w*.6,h*.5));
+          fly(stage,"analyst",mood);
+        }
+      ).catch(() => { /* Keep the scanner icon and clue controls available offline. */ });
+    });
+    this.scannerObserver.observe(stage);
   }
 
   private hot(cue: string, inner: string, cls: string, label: string): string {
@@ -289,7 +351,7 @@ export class GameController {
     const mark = revealed && found && found.flag !== "weak" ? `mark-${found.flag}` : "";
     const seen = state.inspected.includes(cue) ? "seen" : "";
     const flag = revealed && found && found.flag !== "weak" ? `<span class="p2-flag ${found.flag}">${FLAG_LABEL[found.flag]}</span>` : "";
-    return `<button type="button" class="p2-hot ${cls} ${mark} ${seen}" data-cue="${esc(cue)}" aria-label="${esc(label)}">${inner}</button>${flag}`;
+    return `<button type="button" draggable="${!revealed}" class="p2-hot ${cls} ${mark} ${seen}" data-cue="${esc(cue)}" aria-label="${esc(label)}">${inner}</button>${flag}`;
   }
 
   private blockHtml(block: BodyBlock, bubble: boolean, index: number): string {
@@ -401,7 +463,7 @@ export class GameController {
     }
     const full = !picked && state.evidence.length >= MAX_EVIDENCE;
     return `
-      <li class="p2-cue open ${picked ? "picked" : ""}" data-cue-card="${esc(cue.id)}" style="--i:${index}">
+      <li draggable="true" class="p2-cue open ${picked ? "picked" : ""}" data-cue-card="${esc(cue.id)}" style="--i:${index}">
         <div class="p2-cue-head">${head}${picked ? `<span class="p2-cue-state on">${icon("check")}Evidence</span>` : ""}</div>
         <ul class="p2-facts">${cue.facts.map((f) => `<li>${factHtml(f, cue.highlight, false)}</li>`).join("")}</ul>
         <button type="button" class="p2-evidence-btn" data-evidence="${esc(cue.id)}" aria-pressed="${picked}" ${full ? "disabled" : ""}>${picked ? "Remove from evidence" : full ? "Evidence is full" : "Use as evidence"}</button>
@@ -421,7 +483,7 @@ export class GameController {
     const body =
       state.tab === "reference"
         ? `<p class="p2-hint">What ${esc(state.scenario.org)} has on file. Compare the message with it.</p>${state.scenario.reference.map((s) => `<div class="p2-ref"><h3>${esc(s.title)}</h3><ul>${s.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}`
-        : `<p class="p2-hint">${decision ? "What each cue showed, and how your evidence held up." : `Inspect cues, then pick up to ${MAX_EVIDENCE} that support your decision.`}</p>
+        : `<p class="p2-hint">${decision ? "What each cue showed, and how your evidence held up." : `Drag clues to evidence or tap to inspect.`}</p>
            <ul class="p2-cues ${fresh || decision ? "stagger" : ""}">${this.message.cues.map((c, i) => this.cueHtml(c, i)).join("")}</ul>`;
     panel.innerHTML = `${tabs}<div class="p2-tabpanel" id="p2-tabpanel" role="tabpanel" aria-labelledby="p2-tab-${state.tab}">${body}</div>`;
     if (!fresh) panel.querySelector<HTMLElement>(".p2-tabpanel")!.scrollTop = scroll;
@@ -436,7 +498,7 @@ export class GameController {
         ? `<button type="button" class="p2-slot filled" data-evidence="${esc(cue.id)}" aria-label="Remove ${esc(cue.label)} from evidence">${icon(CUE_ICON[cue.kind])}<span>${esc(cue.label)}</span>${icon("cross")}</button>`
         : `<span class="p2-slot">${icon("plus")}<span>Evidence ${i + 1}</span></span>`;
     }).join("");
-    return `<div class="p2-slots" id="p2-slots"><span class="p2-slots-k">Your evidence</span>${slots}</div>`;
+    return `<div class="p2-slots" id="p2-slots"><span class="p2-slots-k">Drop evidence here</span>${slots}</div>`;
   }
 
   private renderActions(fresh: boolean): void {
@@ -499,7 +561,7 @@ export class GameController {
     ].join("");
     const coach =
       decision.quality === "correct" && decision.strongPicked.length === 0
-        ? `<p class="p2-result-coach">No relevant evidence was selected, so the streak reset. Back your next decision with a cue.</p>`
+        ? `<p class="p2-result-coach">Streak reset. Pin stronger evidence.</p>`
         : decision.missedCues.length
           ? `<p class="p2-result-coach">Missed cues are marked in the Inspector.</p>`
           : "";
@@ -537,10 +599,10 @@ export class GameController {
     if (m.guided) {
       const label = `Guided ${Math.min(4, 1 + (state.inspected.includes("sender") ? 1 : 0) + (state.inspected.length >= 2 ? 1 : 0) + (state.evidence.length ? 1 : 0))} / 4`;
       const hint = "This first message is untimed.";
-      if (!state.inspected.includes("sender")) return { label, text: "Start with who sent it. Select the <strong>sender</strong> in the message to inspect it.", hint, targets: ["#p2-stage .p2-hot[data-cue='sender']"] };
-      if (state.inspected.length < 2) return { label, text: "Now inspect one more cue: press <strong>Inspect</strong> on a row in the Inspector.", hint, targets: [".p2-cue-head[data-inspect]"] };
-      if (state.evidence.length === 0) return { label, text: "Pick your evidence: press <strong>Use as evidence</strong> on a cue that supports a decision.", hint, targets: [".p2-evidence-btn"] };
-      return { label, text: "Now decide: <strong>Report phishing</strong>, <strong>Mark safe</strong> or <strong>Verify first</strong>.", hint: "Compare what you found with the <strong>On file</strong> tab if you are not sure.", targets: [".p2-verdicts"] };
+      if (!state.inspected.includes("sender")) return { label, text: "Inspect the <strong>sender</strong>.", hint, targets: ["#p2-stage .p2-hot[data-cue='sender']"] };
+      if (state.inspected.length < 2) return { label, text: "Inspect another clue.", hint, targets: [".p2-cue-head[data-inspect]"] };
+      if (state.evidence.length === 0) return { label, text: "Drag a clue or tap <strong>Use as evidence</strong>.", hint, targets: [".p2-evidence-btn"] };
+      return { label, text: "Make your call.", hint: "Use On file to compare.", targets: [".p2-verdicts"] };
     }
     if (state.inspected.length === 0) return { text: "Inspect the message: select the sender, a link or an attachment, or a row in the Inspector.", hint: `Then pick up to ${MAX_EVIDENCE} cues as evidence and respond.` };
     if (state.evidence.length === 0) return { text: "Press <strong>Use as evidence</strong> on a cue that supports your decision, then respond.", hint: "<kbd>R</kbd> report · <kbd>S</kbd> safe · <kbd>V</kbd> verify" };
@@ -563,11 +625,12 @@ export class GameController {
     if (first) {
       state.inspected.push(cueId);
       this.host().record({ verb: "inspected", object: `${this.message.id}/${cueId}` });
-      sfx("scan");
+      effect("sweep",.35);
     } else sfx("tick");
     this.renderStage(false);
     this.renderInspector(false);
     this.renderNext();
+    this.scanDesk();
     const card = this.root.querySelector<HTMLElement>(`[data-cue-card="${CSS.escape(cueId)}"]`);
     if (card) {
       if (first) card.classList.add("scanning");
@@ -594,9 +657,10 @@ export class GameController {
       if (state.evidence.length >= MAX_EVIDENCE) return;
       state.evidence.push(cueId);
       this.host().record({ verb: "selected", object: `${this.message.id}/${cueId}` });
-      sfx("pick");
+      effect("pin");
       announce(`${cue.label} added as evidence. ${state.evidence.length} of ${MAX_EVIDENCE}.`);
     }
+    this.scanDesk();
     const source = this.root.querySelector<HTMLElement>(`[data-cue-card="${CSS.escape(cueId)}"] .p2-evidence-btn`);
     const origin = source?.getBoundingClientRect();
     this.renderInspector(false);
@@ -617,6 +681,7 @@ export class GameController {
     if (state.phase !== "inspect") return;
     if (response === "verify") {
       state.phase = "route";
+      this.scanDesk();
       sfx("pop");
       this.renderActions(false);
       this.renderNext();
@@ -782,6 +847,7 @@ export class GameController {
     const state = this.state!;
     if (state.phase !== "route") return;
     state.phase = "inspect";
+    this.scanDesk();
     sfx("tick");
     this.renderActions(false);
     this.renderNext();

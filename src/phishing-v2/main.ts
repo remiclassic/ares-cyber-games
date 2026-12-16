@@ -1,3 +1,4 @@
+import { scene } from "../ui/scene";
 import "../style.css";
 import "./style.css";
 import { setSoundEnabled } from "../ui/audio";
@@ -17,11 +18,12 @@ import {
   STREAK_CAP,
   STREAK_STEP,
   UNTRUSTED_VERIFY_POINTS,
+  focusRound,
   summarize,
 } from "./sim/drill";
 import type { Scenario } from "./sim/types";
 import { renderDebrief } from "./ui/debrief";
-import { CHANNEL_ICON, CHANNEL_LABEL, GameController } from "./ui/game";
+import { CHANNEL_LABEL, GameController } from "./ui/game";
 import { icon } from "./ui/icons";
 
 type Screen = "intro" | "drill" | "debrief";
@@ -104,7 +106,7 @@ function tutorialPages(retry: boolean): TutorialPage[] {
         </div>
         <p>Checking through the sender earns +${UNTRUSTED_VERIFY_POINTS} if the sender was genuine and nothing if not. Any other response scores 0 for that message. Reporting, allowing or verifying everything cannot earn a good result.</p>
         <p class="tut-muted">Your rating compares your score with a perfect run without speed bonus. The clock pauses while this guide is open.</p>
-        ${retry ? `<p class="tut-note">${icon("check")}<span>The first batch keeps its order. Later batches, and the three ways to verify, are shuffled.</span></p>` : ""}`,
+        ${scenario.id.endsWith("-focus") ? `<p class="tut-note">Six messages in three pairs. Missed calls and weak evidence get priority. Aim for six correct calls backed by strong cues.</p>` : retry ? `<p class="tut-note">${icon("check")}<span>The first batch keeps its order. Later batches, and the three ways to verify, are shuffled.</span></p>` : ""}`,
     },
   ];
 }
@@ -124,13 +126,19 @@ const game = new GameController($("#drill"), () => host, {
       score: summary,
       decisions: run.decisions,
     });
-    const other = SCENARIOS.find((s) => s.id !== run.scenario.id) ?? null;
+    const base = SCENARIOS.find(s => s.id === run.scenario.id || s.id + "-focus" === run.scenario.id)!;
+    const other = SCENARIOS.find(s => s.id !== base.id) ?? null;
     renderDebrief($("#debrief"), run.scenario, run.order, run.decisions, summary, {
       retry: () => startDrill(run.scenario),
       other: other ? () => startDrill(other) : null,
       otherTitle: other?.title ?? "",
       home: renderIntro,
     });
+    const practice = document.createElement("button");
+    practice.className = "btn";
+    practice.textContent = "Focus round · 6 messages";
+    practice.addEventListener("click", () => startDrill(focusRound(base, run.decisions, Date.now().toString(36))));
+    $("#p2-retry").after(practice);
     show("debrief");
     $("#debrief-title").focus();
   },
@@ -151,23 +159,13 @@ function startDrill(next: Scenario): void {
   host = createDrillHost(scenario.id);
   const played = (runs.get(scenario.id) ?? 0) + 1;
   runs.set(scenario.id, played);
-  const retry = played > 1 || !!readLastResult(scenario.id);
+  const retry = scenario.id.endsWith("-focus") || played > 1 || !!readLastResult(scenario.id);
   if (played > 1) host.record({ verb: "retried", object: activityId(scenario.id) });
   show("drill");
   // A new seed reorders the later batches; the first batch keeps its teaching order.
   game.start(scenario, retry ? `run-${Date.now().toString(36)}` : "first-run");
-  const pages = tutorialPages(retry);
-  showTutorial({
-    kicker: kicker(),
-    pages,
-    // Another run opens on the scoring page, one click from the drill.
-    startAt: retry ? pages.length - 1 : 0,
-    startLabel: retry ? "Start the drill again" : "Start the drill",
-    onStart: () => {
-      sfx("whoosh");
-      document.querySelector<HTMLElement>("#p2-subject")?.focus({ preventScroll: true });
-    },
-  });
+  sfx("whoosh");
+  document.querySelector<HTMLElement>("#p2-subject")?.focus({ preventScroll: true });
 }
 
 function renderIntro(): void {
@@ -176,13 +174,14 @@ function renderIntro(): void {
     const last = readLastResult(s.id);
     return `
       <article class="p2-card" style="--i:${i}">
-        <div class="p2-card-art" aria-hidden="true">${s.channels.map((c) => `<span>${icon(CHANNEL_ICON[c])}</span>`).join("")}</div>
+        <div class="p2-card-art" aria-hidden="true">${scene(i ? "chat" : "mail")}</div>
         <div class="p2-card-body">
           <span class="tag">${esc(s.kicker)}</span>
           <h2>${esc(s.title)}</h2>
           <p>${esc(s.blurb)}</p>
           <p class="p2-card-meta">${s.messages.length} messages · about 4 minutes · ${s.channels.map((c) => CHANNEL_LABEL[c]).join(", ")}</p>
           <button class="btn primary" data-start="${esc(s.id)}">${last ? "Play again" : "Start"} →</button>
+          ${last ? `<button class="btn" data-focus="${esc(s.id)}">Focus round · 6 messages</button>` : ""}
           ${last ? `<div class="last-result">✓ Last run · score ${last.score.total} · ${last.score.correct} of ${last.decisions.length} correct</div>` : ""}
         </div>
       </article>`;
@@ -192,14 +191,20 @@ function renderIntro(): void {
     <div class="course-body p2-intro">
       <div class="crumbs">Practice · version 2 · about 4 minutes per scenario</div>
       <h1 id="intro-title" tabindex="-1">Phishing Speed Drill</h1>
-      <p class="p2-intro-lead">Mail, texts and Teams messages from the companies you deal with every day. Some of the fakes are nearly perfect, and some of the real ones look fake. Inspect each one, back your call with evidence, and when a request needs checking, choose a channel that can actually tell you who is asking.</p>
+      <p class="p2-intro-lead">Inspect the clues. Pin your evidence. Decide what to trust.</p>
       <div class="p2-cards">${cards}</div>
-      <p class="p2-muted">A short “How to play” opens when you start, and the first message of each scenario is guided and untimed.</p>
+      <p class="p2-muted">The first message is guided and untimed. Open How to play whenever you need help.</p>
       <p class="p2-muted">Training simulation. Company names are real so the practice matches a real inbox; none of those companies is affiliated with or endorses it. The people, amounts, phone numbers and look-alike domains are invented.</p>
     </div>`;
   $("#intro")
     .querySelectorAll<HTMLElement>("[data-start]")
     .forEach((button) => button.addEventListener("click", () => startDrill(SCENARIOS.find((s) => s.id === button.dataset.start)!)));
+  $("#intro").querySelectorAll<HTMLElement>("[data-focus]").forEach(button => {
+    button.addEventListener("click", () => {
+      const base = SCENARIOS.find(s => s.id === button.dataset.focus)!;
+      startDrill(focusRound(base, readLastResult(base.id)?.decisions ?? [], Date.now().toString(36)));
+    });
+  });
   show("intro");
 }
 

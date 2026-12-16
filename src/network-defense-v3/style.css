@@ -29,6 +29,15 @@
 .nd3 .launch:not(:disabled)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%); transform: translateX(-120%); animation: nd3-sheen 3.2s ease-in-out infinite; }
 @keyframes nd3-sheen { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
 
+.nd3 .relay-game { display:grid; gap:6px; background:#0b2841; border:1px solid #3ba9bf; padding:12px; border-radius:12px; color:#adeffd }
+.nd3 .relay-game b,.nd3 .relay-game strong { color:#7affe0 }
+.nd3 .relay-start { background:linear-gradient(130deg,#155970,#1b3561); border-color:#6bebff }
+#board-overlay .flight-unit,#board-overlay .relay-check { position:absolute; transform:translate(-50%,-50%); pointer-events:none }
+.relay-check { color:#14312b; background:#75f4bd; border:2px solid white; border-radius:50%; z-index:3; padding:3px 6px; font-size:14px }
+.nd3 button.beacon.map-tool { border:0; padding:0; background:none; pointer-events:auto; cursor:pointer }
+.nd3 .map-tool span { pointer-events:auto; cursor:pointer; text-align:center; display:grid; gap:2px }
+.nd3 .map-tool span b { color:white; font-size:.82rem }
+.nd3 .map-tool:hover span,.nd3 .map-tool:focus-visible span { outline:2px solid #fff; outline-offset:2px }
 /* ---------- beacon: the problem, shown where it is ---------- */
 .nd3 .beacon { position: absolute; transform: translate(-50%, -50%); pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; z-index: 2; }
 .nd3 .beacon i { width: 18px; height: 18px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7); animation: nd3-beacon 1.5s ease-out infinite; border: 2px solid #1c1407; }
@@ -283,6 +292,14 @@
 /* Start: two ways in. */
 .nd3 .start-body { max-width: 860px; }
 .nd3 .start-lead { font-size: 1.1rem; color: #d6e2f5; margin: 0 0 18px; }
+.nd3 .quick .ares-scene { margin:-20px -20px 6px; width:calc(100% + 40px); height:120px }
+.nd-circuit { display:grid; grid-template-columns:1fr auto; gap:9px; margin:10px 0 14px; border:1px solid #38748e; padding:14px; border-radius:14px; background:linear-gradient(115deg,#0f334a,#101b3a); color:#e8faff }
+.nd-circuit > span { font-weight:700; color:#74eed5 }
+.nd-circuit div { grid-column:1/-1; display:flex; gap:6px; flex-wrap:wrap }
+.nd-circuit div span { flex:1 1 110px; font-size:.82rem; border-top:4px solid #4e6b89; padding:6px 4px; background:#0a163588 }
+.nd-circuit b { float:right }
+.nd-circuit .cleared { border-color:#65efd1; color:#87ffe0; background:#1d635a55 }
+.nd-circuit small { grid-column:1/-1; color:#b8cde4 }
 .nd3 .start-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
 .nd3 .start-card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px; border-radius: 18px; overflow: hidden;

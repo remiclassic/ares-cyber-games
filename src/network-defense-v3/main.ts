@@ -1,3 +1,5 @@
+import { dailyCircuit, circuitView, recordClear } from "./circuit";
+import { scene } from "../ui/scene";
 import "../style.css";
 import "./style.css";
 import { $, esc, loadSettings, pct, saveSettings, type Settings } from "../ui/dom";
@@ -31,6 +33,7 @@ function tutorialPages(options: { settings: Settings }): TutorialPage[] {
     {
       title: "Your moves",
       body: `
+        ${scene("network")}
         <ol class="tut-moves">
           <li><span><b>Inspect</b> <kbd>1</kbd><span class="how">${COSTS.inspect} AP per source. Shows what a source is doing, never whether it is allowed: you judge it against the policy.</span></span></li>
           <li><span><b>Gateway rule</b> <kbd>2</kbd><span class="how">${COSTS.rule} AP. ALLOW or DENY by source and service, for requests entering from outside.</span></span></li>
@@ -121,7 +124,13 @@ const game = new GameController(
   (summary) => {
     host.complete(toResult(summary));
     // A quick round ends on its own result card; only the full scenario has a debrief.
-    if (summary.state.quick) return;
+    if (summary.state.quick) {
+      const state = summary.state;
+      game.circuit = circuitView(state.attempts.at(-1)?.outcome === "success"
+        ? recordClear(todayKey(), summary.state.quick, calculateScore(state).total)
+        : dailyCircuit(todayKey()));
+      return;
+    }
     game.stop();
     show("debrief");
     stopDebrief = renderDebrief(summary, settings, host, { retry: () => startPractice(null) });
@@ -129,7 +138,7 @@ const game = new GameController(
   },
   () => renderCourse(),
   () => openHelp(),
-  (choice) => startPractice(choice === "full" ? null : nextQuick()),
+  (choice) => startPractice(choice === "full" ? null : choice === "retry" ? lastQuick : nextQuick()),
 );
 
 const KICKER = `${SCENARIO_TITLE} · How to play`;
@@ -160,7 +169,9 @@ let lastQuick: QuickPuzzleId | null = null;
 // "Another quick round": the next puzzle in the list after the one just played.
 function nextQuick(): QuickPuzzleId {
   const index = QUICK_PUZZLES.findIndex((puzzle) => puzzle.id === lastQuick);
-  return QUICK_PUZZLES[(index + 1) % QUICK_PUZZLES.length].id;
+  const scores = dailyCircuit(todayKey());
+  const following = [...QUICK_PUZZLES.slice(index + 1), ...QUICK_PUZZLES.slice(0,index)];
+  return (following.find(p => scores[p.id] === undefined) ?? following[0]).id;
 }
 
 function startPractice(quick: QuickPuzzleId | null): void {
@@ -168,7 +179,7 @@ function startPractice(quick: QuickPuzzleId | null): void {
   if (runs > 1) host.record({ verb: "retried", object: ACTIVITY_ID });
   show("game");
   // A new seed each run varies the traffic order and the scenario variant.
-  const seed = runs === 1 && !readLastResult() ? "first-run" : `run-${Date.now().toString(36)}`;
+  const seed = quick ? `daily-${todayKey()}-${quick}` : runs === 1 && !readLastResult() ? "first-run" : `run-${Date.now().toString(36)}`;
   try {
     game.start(seed, quick);
     if (quick) lastQuick = quick;
@@ -193,6 +204,7 @@ function renderCourse(notice = ""): void {
       ${notice ? `<p class="err" role="alert">${esc(notice)}</p>` : ""}
       <div class="start-cards">
         <article class="start-card quick">
+          ${scene("network")}
           <span class="tag">Quick round · about 90 seconds</span>
           <h2>${esc(today.title)}</h2>
           <p>One problem, one tool. Today's round.</p>
@@ -207,9 +219,10 @@ function renderCourse(notice = ""): void {
           <h2>Three rounds</h2>
           <p>${rounds.map((round) => esc(round.title)).join(" · ")}, then a debrief.</p>
           <button class="btn primary" id="start-practice" data-start="full">${last ? "Play again" : "Play full scenario"} →</button>
-          ${last ? `<div class="last-result">✓ Last run · ${pct(last.score.total)}</div>` : ""}
+          ${last?.mode === "full" ? `<div class="last-result">✓ Last run · ${pct(last.score.total)}</div>` : ""}
         </article>
       </div>
+      ${circuitView(dailyCircuit(todayKey()))}
       <p class="muted">All organizations and addresses are fictional.</p>
     </div>`;
   $("#start-practice").addEventListener("click", () => startPractice(null));

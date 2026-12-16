@@ -1,3 +1,6 @@
+import { effect, setSoundEnabled } from "../../ui/audio";
+import { FramePacer } from "../../ui/framePacer";
+import "../../ui/flight.css";
 import { $, announce, closeModal, esc, isModalOpen, pct, saveSettings, showModal, type Settings } from "../../ui/dom";
 import { afterMotion, burst, confetti, countUp, floatText, retrigger, setJuiceSound, sfx, shake } from "../../ui/juice";
 import { isTutorialOpen, renderNextStep, type NextStep } from "../../ui/tutorial";
@@ -15,7 +18,6 @@ import {
   ORG_POLICY,
   POLICY_LINES_FOR,
   REPAIR_GRANT,
-  SCENARIO_TITLE,
   TICKS_PER_SECOND,
   evidenceChips,
   serviceLabel,
@@ -23,7 +25,7 @@ import {
 import { QUICK_MAX_ATTEMPTS, QUICK_PUZZLES } from "../data/quick";
 import type { AresHost } from "../host";
 import { candidateAnchor, computeLayout, drawScene, gridToScreen, linkMidpoint, loadSprites, nodeHealth, nodeScreen, tokenGrid, type Effect, type Insets, type View } from "../render/renderer";
-import { advance, apply, commandCost, createGame, createQuickGame, currentRound, flowsFor, knownFlows, lastAttempt, nextAfterResult, roundFlows, roundsFor, step } from "../sim/engine";
+import { advance, apply, commandCost, createGame, createQuickGame, currentRound, findPath, flowsFor, knownFlows, lastAttempt, nextAfterResult, roundFlows, roundsFor, step } from "../sim/engine";
 import { describeCommand, describeCrossing, describeRule } from "../sim/explain";
 import { crossesGateway, ruleMatches } from "../sim/policy";
 import { calculateScore } from "../sim/scoring";
@@ -69,12 +71,17 @@ export class GameController {
   private panel: PanelMode = { kind: "overview" };
   private hoverCandidate: string | null = null;
   private hoverBoundary: BoundaryId | null = null;
+  private trace: {path:NodeId[]; count:number; misses:number; feedback:string} | null=null;
   private focusFlow: FlowId | null = null;
   private checkpoints: Record<string, { answer: string; correct: boolean }> = {};
   private startedAt = 0;
   private acc = 0;
   private last = 0;
-  private frame = 0;
+  private readonly pace = new FramePacer();
+  private lastHud = 0;
+  private slowFrames = 0;
+  private raf = 0;
+  private readonly animate = (now: number) => this.loop(now);
   private running = false;
   private canvas = $("#board") as HTMLCanvasElement;
   private ctx = this.canvas.getContext("2d")!;
@@ -101,9 +108,10 @@ export class GameController {
     private onExit: () => void,
     private onHelp: () => void,
     // After a quick round: another one, or the full scenario.
-    private onQuickNext: (choice: "again" | "full") => void,
+    private onQuickNext: (choice: "again" | "full" | "retry") => void,
   ) {
-    void loadSprites();
+    void loadSprites().then(() => this.pace.reset());
+    setSoundEnabled(settings.sound);
     setJuiceSound(settings.sound);
     new ResizeObserver(() => this.resize()).observe($("#board-wrap"));
     const panel = $("#panel");
@@ -117,6 +125,7 @@ export class GameController {
     overlay.addEventListener("click", (event) => this.onOverlayClick(event));
     for (const type of ["mouseover", "focusin"] as const) {
       overlay.addEventListener(type, (event) => {
+        this.pace.reset();
         this.hoverCandidate = (event.target as HTMLElement).closest<HTMLElement>("[data-candidate]")?.dataset.candidate ?? null;
       });
     }
@@ -126,6 +135,7 @@ export class GameController {
   // Starts the full scenario, or one quick round when `quick` names a puzzle. Throws if the quick
   // round cannot be built, before anything on screen has changed.
   start(seed: string, quick: QuickPuzzleId | null = null): void {
+    this.trace=null;
     this.state = quick ? createQuickGame(seed, quick) : createGame(seed);
     this.scoreOpen = false;
     this.revealedRound = this.state.round;
@@ -145,10 +155,12 @@ export class GameController {
     if (!this.running) {
       this.running = true;
       this.last = performance.now();
-      requestAnimationFrame((t) => this.loop(t));
+      this.raf = requestAnimationFrame(this.animate);
     }
-    this.showStart();
+    this.begin();
   }
+
+  circuit = "";
 
   private get quickPuzzle() {
     return QUICK_PUZZLES.find((puzzle) => puzzle.id === this.state.quick) ?? null;
@@ -158,27 +170,6 @@ export class GameController {
     return this.state.quick ? QUICK_MAX_ATTEMPTS : MAX_ATTEMPTS;
   }
 
-  // The one short screen before play. The full guide stays behind the help button.
-  private showStart(): void {
-    const puzzle = this.quickPuzzle;
-    const def = currentRound(this.state);
-    // In a quick round, part of the network is already set up: say so before play.
-    const given = puzzle?.given?.length ? `<p class="given-k">Already in place</p><ul class="given">${puzzle.given.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>` : "";
-    const lines = puzzle
-      ? `<p>${esc(puzzle.brief || def.situation)}</p>${given}`
-      : `<p>Requests want something in <strong>Finance</strong>. Some are approved, some are not.</p>
-         <p>Spend action points on a plan, then <strong>launch the wave</strong> to test it.</p>
-         <p>Keep approved work flowing. Stop what the policy forbids.</p>`;
-    showModal({
-      kicker: puzzle ? "Quick round · about 90 seconds" : "Three rounds · about 5 minutes",
-      title: puzzle ? puzzle.title : SCENARIO_TITLE,
-      body: `<div class="start-lines">${lines}</div>`,
-      actions: [{ label: "Start", primary: true, onClick: () => undefined }],
-      onClose: () => this.begin(),
-    });
-  }
-
-  // Called when the walkthrough is dismissed: the first round starts on the board itself.
   begin(): void {
     const def = currentRound(this.state);
     sfx("whoosh");
@@ -191,10 +182,13 @@ export class GameController {
 
   stop(): void {
     this.running = false;
+    cancelAnimationFrame(this.raf);
   }
 
   applySettings(settings: Settings): void {
     this.settings = settings;
+    this.pace.reset();
+    setSoundEnabled(settings.sound);
     setJuiceSound(settings.sound);
   }
 
@@ -203,6 +197,8 @@ export class GameController {
     if (!this.running) return;
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
+    // Skip the full-canvas blur while the browser is struggling to present frames.
+    this.slowFrames = Math.max(0, Math.min(45, this.slowFrames + (dt > .045 ? 5 : -1)));
     const s = this.state;
     if (s.phase === "running" && !isModalOpen() && !isTutorialOpen()) {
       this.acc += dt * (this.settings.fast ? 2 : 1);
@@ -214,16 +210,18 @@ export class GameController {
       }
       if (s.phase !== "running") this.acc = 0;
     }
-    this.effects = this.effects.filter((effect) => now - effect.t0 < 1000);
-    this.draw(now);
-    this.frame += 1;
+    if (this.effects.length) this.effects = this.effects.filter(effect => now - effect.t0 < 1000);
+    // Simulation advances independently. Spend the full frame budget on live waves.
+    const active = s.phase === "running" || this.effects.length > 0;
+    if (this.pace.ready(now, active ? 60 : this.settings.reducedMotion ? 2 : 24)) this.draw(now);
     if (s.phase !== this.lastPhase) {
       this.lastPhase = s.phase;
       this.onPhaseChange();
-    } else if (s.phase === "running" && this.frame % 10 === 0) {
+    } else if (s.phase === "running" && now - this.lastHud >= 150) {
+      this.lastHud = now;
       this.renderHud();
     }
-    requestAnimationFrame((t) => this.loop(t));
+    this.raf = requestAnimationFrame(this.animate);
   }
 
   // Turns what the last tick resolved into effects and one sound.
@@ -271,12 +269,13 @@ export class GameController {
       candidates: this.panel.kind === "route" && this.state.phase === "planning" ? def.candidates : [],
       hoverCandidate: this.hoverCandidate,
       ghostBoundary: editingSegment ? (this.hoverBoundary ?? (this.panel as { boundary: BoundaryId | null }).boundary) : null,
-      focusFlow: this.focusFlow,
+      focusFlow: this.trace && this.trace.count<this.trace.path.length ? null : this.focusFlow,
       effects: this.effects,
       linkBuiltAt: this.linkBuiltAt,
       segmentBuiltAt: this.segmentBuiltAt,
       shakeUntil: this.shakeUntil,
       insets: this.boardInsets(),
+      skipBloom: this.slowFrames >= 20,
     };
   }
 
@@ -298,7 +297,8 @@ export class GameController {
 
   private resize(): void {
     const rect = $("#board-wrap").getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.pace.reset();
+    const dpr = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2_600_000 / Math.max(1, rect.width * rect.height)));
     this.size = { width: rect.width, height: rect.height, dpr };
     this.canvas.width = Math.round(rect.width * dpr);
     this.canvas.height = Math.round(rect.height * dpr);
@@ -377,9 +377,10 @@ export class GameController {
         <span class="outcome ${success ? "success" : "setback"}" id="result-chip">${success ? "✓ Success" : "⚠ Setback"}</span>
         <p class="result-why">${esc(record.explanations[0] ?? "")}</p>
         <ul class="tally" aria-label="What happened to each source">${tally}</ul>
-        ${takeaway}${retryNote}${lastNote}${details}`,
+        ${takeaway}${quickEnd ? this.circuit : ""}${retryNote}${lastNote}${details}`,
       actions: quickEnd
         ? [
+            { label: "Retry this round", onClick: () => this.onQuickNext("retry") },
             { label: "Another quick round", onClick: () => this.onQuickNext("again") },
             { label: "Play the full scenario", primary: true, onClick: () => this.onQuickNext("full") },
           ]
@@ -550,6 +551,7 @@ export class GameController {
   private launch(): void {
     if (this.state.phase !== "planning" || isModalOpen()) return;
     this.lastClick = document.querySelector<HTMLElement>("[data-action='launch']");
+    this.trace=null;
     this.panel = { kind: "overview" };
     this.clearHover();
     this.seen.clear();
@@ -560,6 +562,7 @@ export class GameController {
 
   // ---------------------------------------------------------------- render
   refresh(): void {
+    this.pace.reset();
     this.renderHud();
     this.renderDock();
     this.renderPanel();
@@ -757,6 +760,8 @@ export class GameController {
       html = `
         <div class="kicker">${s.quick ? "Quick round" : `Round ${s.round + 1}`} · ${esc(def.title)}</div>
         <h2 tabindex="-1">Traffic this round</h2>
+        <details class="more"><summary>Mission briefing</summary><p>${esc(this.quickPuzzle?.brief ?? def.situation)}</p>
+          ${this.quickPuzzle?.given.map(line=>`<p>${esc(line)}</p>`).join("")??""}</details>
         ${roundFlows(s).map((flow) => this.flowCard(flow)).join("")}
         <h3>Gateway rules</h3>
         ${this.rulesList()}
@@ -773,7 +778,17 @@ export class GameController {
       const flow = flows[mode.flow];
       const verdict = s.assessments[flow.id];
       const chips = evidenceChips(s.variant)[flow.id];
+      const path=findPath(s.links,flow.origin,flow.dest);
+      const trace=this.trace;
+      const done=trace && trace.count===trace.path.length;
+      const challenge=!path ? '<p class="hint">Route offline</p>' : trace ?
+        `<div class="relay-game" role="status"><strong>${done?"✓ Route traced":"Find the next node"} · ${trace.count}/${path.length}</strong>
+          <p>${trace.path.slice(0,trace.count).map(n=>esc(NODE_BY_ID[n].short)).join(" → ")}</p>
+          ${done?`<b>${trace.misses===0?"Perfect run":trace.misses===1?"1 retry":trace.misses+" retries"}</b>`:esc(trace.feedback)}
+          <button class="btn small" data-trace="${done?"start":"stop"}">${done?"Try again":"Show route"}</button></div>`
+        : '<button class="btn relay-start" data-trace="start">Guide the drone →</button>';
       html = `${back}<div class="kicker">Evidence</div><h2 tabindex="-1">${esc(flow.label)}</h2>
+        ${challenge}
         <dl class="chips">${chips.map((chip, i) => `<div class="chip ${this.freshEvidence ? "juice-rise" : ""}" ${this.freshEvidence ? `style="animation-delay:${i * 80}ms"` : ""}><dt>${esc(chip.k)}</dt><dd>${esc(chip.v)}</dd></div>`).join("")}</dl>
         <details class="more"><summary>More detail</summary><ul class="evidence">${flow.evidence.map((line) => `<li>${esc(line)}</li>`).join("")}</ul></details>
         <h3>Your judgment</h3>
@@ -781,7 +796,7 @@ export class GameController {
           <button class="btn" data-assess="permitted" aria-pressed="${verdict === "permitted"}">${this.glyph("permitted")} Fits policy</button>
           <button class="btn" data-assess="violates" aria-pressed="${verdict === "violates"}">${this.glyph("violates")} Breaks policy</button>
         </div>
-        <p class="hint">Free. Colours this source on the board.</p>
+        ${trace||!path?"":'<p class="hint">Gold dots show the route before filtering.</p>'}
         ${this.policyBlock([flow])}
         <div class="err" role="alert"></div>`;
     } else if (mode.kind === "rule") {
@@ -881,7 +896,10 @@ export class GameController {
     if (s.phase === "planning" && !planChanged) {
       const at = def.beacon.node ? { x: NODE_BY_ID[def.beacon.node].gx + 0.5, y: NODE_BY_ID[def.beacon.node].gy + 0.5 } : linkMidpoint(def.beacon.link!);
       const p = gridToScreen(layout, at.x, at.y);
-      parts.push(`<div class="beacon" style="left:${p.x}px;top:${p.y - layout.th * 0.35}px"><i aria-hidden="true"></i><span>${esc(def.beacon.label)}</span></div>`);
+      if(this.panel.kind==="overview" || this.panel.kind==="node") {
+        const verb = {rule:"Set rule",segment:"Build segment",route:"Route around",inspect:"Inspect"}[def.focus];
+        parts.push(`<button type="button" class="beacon map-tool" data-tool="${def.focus}" style="left:${p.x}px;top:${p.y - layout.th * 0.35}px"><i aria-hidden="true"></i><span>${esc(def.beacon.label)}<b>${verb} →</b></span></button>`);
+      }
     }
     if (this.panel.kind === "route" && s.phase === "planning") {
       for (const candidate of def.candidates) {
@@ -892,7 +910,24 @@ export class GameController {
         parts.push(`<button class="route-hit" data-build="${candidate.id}" data-candidate="${candidate.id}" style="left:${p.x}px;top:${p.y}px" aria-label="Build option ${letter}: ${esc(candidate.label)}, ${candidate.cost} action points" title="${esc(candidate.label)}">${letter}</button>`);
       }
     }
-    $("#board-overlay").innerHTML = parts.join("");
+    if(this.trace && this.panel.kind==="evidence"){
+      const {path,count}=this.trace;
+      const point=nodeScreen(layout,path[count-1]);
+      parts.push(`<span class="flight-unit" style="left:${point.x}px;top:${point.y-layout.th*.32}px;width:${Math.max(45,layout.tw*.94)}px" aria-hidden="true">◈</span>`);
+      for(const id of path.slice(0,count-1)){
+        const p=nodeScreen(layout,id);
+        parts.push(`<span class="relay-check" style="left:${p.x}px;top:${p.y}px">✓</span>`);
+      }
+    }
+    const overlay=$("#board-overlay");
+    overlay.innerHTML = parts.join("");
+    const unit = overlay.querySelector(".flight-unit");
+    if (this.trace && unit) {
+      const mood = this.trace.count === this.trace.path.length ? "win" : "scan";
+      void import("../../ui/flight").then(({fly}) => {
+        if (unit.isConnected) fly(overlay, "courier", mood);
+      }).catch(() => { /* The route marker also works without WebGL. */ });
+    }
   }
 
   // ---------------------------------------------------------------- next bar
@@ -911,6 +946,7 @@ export class GameController {
     const changed = s.pending.some((command) => command.type !== "inspect" && command.type !== "assess");
 
     if (mode.kind === "evidence") {
+      if(this.trace && this.trace.count<this.trace.path.length)return {label:"Pilot",text:"Tap the next stop on the shortest route to Finance."};
       const judged = s.assessments[mode.flow] !== undefined;
       return judged ? { text: "Judgment recorded. Go <strong>Back</strong> to carry on.", targets: ["[data-open='overview']"] } : { text: "Does this fit the policy? Mark your judgment." };
     }
@@ -939,6 +975,7 @@ export class GameController {
 
   // ---------------------------------------------------------------- events
   private setPanel(mode: PanelMode): void {
+    this.trace=null;
     this.panel = mode;
     this.clearHover();
     this.focusFlow = mode.kind === "evidence" ? mode.flow : null;
@@ -948,6 +985,7 @@ export class GameController {
   }
 
   private clearHover(): void {
+    this.pace.reset();
     this.hoverCandidate = null;
     this.hoverBoundary = null;
   }
@@ -994,6 +1032,8 @@ export class GameController {
 
   private onOverlayClick(event: Event): void {
     const target = event.target as HTMLElement;
+    const tool = target.closest<HTMLElement>("[data-tool]")?.dataset.tool;
+    if(tool) return this.openAction(tool as ActionKind);
     const build = target.closest<HTMLElement>("[data-build]");
     if (build) {
       this.lastClick = build;
@@ -1001,6 +1041,28 @@ export class GameController {
       return;
     }
     const node = target.closest<HTMLElement>("[data-node]")?.dataset.node as NodeId | undefined;
+    const trace=this.trace;
+    if(node && trace && trace.count<trace.path.length){
+      const before = $("#board-overlay").querySelector(".flight-unit")?.getBoundingClientRect();
+      if(node===trace.path[trace.count]){
+        trace.count++;
+        trace.feedback="";
+        if(trace.count===trace.path.length)sfx("win"); else effect("trace");
+      }else{
+        trace.misses++;
+        trace.feedback="Check the lit links and try again.";
+        sfx("drop");
+      }
+      this.refresh();
+      const drone = $("#board-overlay").querySelector(".flight-unit");
+      if (before && drone && !this.settings.reducedMotion) {
+        const after = drone.getBoundingClientRect();
+        drone.animate([{translate: `${before.x-after.x}px ${before.y-after.y}px`}, {translate:"0px 0px"}],
+          {duration:440, easing:"ease-in-out"});
+      }
+      $("#board-overlay").querySelector<HTMLElement>(`[data-node="${node}"]`)?.focus({preventScroll:true});
+      return;
+    }
     if (node) {
       sfx("tick");
       this.setPanel({ kind: "node", id: node });
@@ -1009,6 +1071,7 @@ export class GameController {
 
   private onPanelHover(event: Event): void {
     const target = event.target as HTMLElement;
+    this.pace.reset();
     this.hoverCandidate = target.closest<HTMLElement>("[data-candidate]")?.dataset.candidate ?? null;
     this.hoverBoundary = (target.closest<HTMLElement>("[data-boundary]")?.dataset.boundary as BoundaryId | undefined) ?? null;
     const flow = target.closest<HTMLElement>("[data-flow-card]")?.dataset.flowCard as FlowId | undefined;
@@ -1040,6 +1103,15 @@ export class GameController {
     const data = button.dataset;
     const mode = this.panel;
 
+    if(data.trace && mode.kind==="evidence"){
+      const flow=flowsFor(this.state)[mode.flow];
+      const path=findPath(this.state.links,flow.origin,flow.dest);
+      this.trace=data.trace==="start" && path ? {path,count:1,misses:0,feedback:""}:null;
+      effect("glide");
+      this.refresh();
+      if(this.trace)$("#board-overlay").querySelector<HTMLElement>("[data-node]")?.focus({preventScroll:true});
+      return;
+    }
     if (data.open === "overview") return this.setPanel({ kind: "overview" });
     if (data.open === "segment") return this.openAction("segment");
     if (data.inspect) {

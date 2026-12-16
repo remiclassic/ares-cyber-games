@@ -1,6 +1,7 @@
+import { scene } from "../ui/scene";
 import "../ui/practice.css";
 import "./style.css";
-import { setSoundEnabled } from "../ui/audio";
+import { setSoundEnabled, soundSwitch } from "../ui/audio";
 import { $, esc, loadSettings, saveSettings } from "../ui/dom";
 import { addHelpButton, showTutorial, type TutorialPage } from "../ui/tutorial";
 import { SCENARIO } from "./data/scenario";
@@ -17,7 +18,7 @@ const host = createBlastHost();
 const params = new URLSearchParams(location.search);
 const seed = params.get("seed") ?? Math.random().toString(36).slice(2, 8);
 let attempt = 0;
-const started = performance.now();
+let started = performance.now();
 
 $("#logo").innerHTML = LOGO;
 $("#tip-icon").innerHTML = ICONS.logic;
@@ -53,6 +54,7 @@ function tutorialPages(retry: boolean): TutorialPage[] {
     {
       title: "Your mission",
       body: `
+        ${scene("radius")}
         <p class="tut-lead">An attacker stole the <strong>svc-backup</strong> service account. Some computers on the network are now infected: each infected one ${esc(SCENARIO.indicator)}.</p>
         <p class="tut-lead">You do not know which ones. Your job, in each of ${SCENARIO.cases.length} cases:</p>
         <ol class="tut-moves">
@@ -66,8 +68,8 @@ function tutorialPages(retry: boolean): TutorialPage[] {
       title: "What is on the map",
       body: `
         <div class="tut-legend">
-          <div><span class="tut-ico disc">${ICONS.workstation}</span><span><b>Circles are computers</b>Each one is infected or clean. You decide what to do with every one.</span></div>
-          <div><span class="tut-ico hex">?</span><span><b>Hexagons are sensors</b>A sensor watches the computers its lines connect to. It shows <b style="display:inline">?</b> until you read it.</span></div>
+          <div><span class="tut-ico disc">${ICONS.workstation}</span><span><b>Laptops and servers are hosts</b>Each one is infected or clean. You decide what to do with every one.</span></div>
+          <div><span class="tut-ico hex">?</span><span><b>Look for a sensor marked ?</b>A sensor watches the computers its lines connect to. It shows <b style="display:inline">?</b> until you read it.</span></div>
           <div><span class="tut-ico hex">2</span><span><b>A read sensor shows a count</b>"2" means 2 of the computers it watches are infected. It never says <em>which</em> ones.</span></div>
           <div><span class="tut-ico box">${ICONS.clock}</span><span><b>Case time</b>Top right. Reading and triage spend minutes. When time runs out you can still decide, but not gather more evidence.</span></div>
         </div>
@@ -77,7 +79,7 @@ function tutorialPages(retry: boolean): TutorialPage[] {
       title: "Your three moves",
       body: `
         <ol class="tut-moves">
-          <li><span><b>Read a sensor</b> · ${readSensor} min<span class="how">Click a hexagon, then press <span class="tut-pill">Read sensor</span> in the right panel (or <kbd>R</kbd>). Cheap, and it covers several computers at once. Start here.</span></span></li>
+          <li><span><b>Read a sensor</b> · ${readSensor} min<span class="how">Select a sensor, then press <span class="tut-pill">Read sensor</span> below the map (or <kbd>R</kbd>). Cheap, and it covers several computers at once. Start here.</span></span></li>
           <li><span><b>Triage a computer</b> · ${triage} min<span class="how">Click a circle, then press <span class="tut-pill">Triage host</span> (or <kbd>T</kbd>). It tells you for certain whether that one computer is infected. Expensive, so use it only where the counts leave a real question.</span></span></li>
           <li><span><b>Decide every computer</b><span class="how">Click a circle and choose <span class="tut-pill">Isolate</span> <kbd>1</kbd>, <span class="tut-pill">Keep online</span> <kbd>2</kbd> or <span class="tut-pill">Watch</span> <kbd>3</kbd>. When every computer has a decision, press <span class="tut-pill">Close case</span> at the bottom right.</span></span></li>
         </ol>
@@ -124,6 +126,7 @@ function bindSettings(root: HTMLElement): void {
     settings.sound = (event.target as HTMLInputElement).checked;
     saveSettings(settings);
     setSoundEnabled(settings.sound);
+      syncSound();
   });
   root.querySelector<HTMLInputElement>("#opt-large")!.addEventListener("change", (event) => {
     settings.largeText = (event.target as HTMLInputElement).checked;
@@ -137,17 +140,9 @@ function briefing(retry = false): void {
     host.record({ verb: "retried", object: SCENARIO.id, result: { attempt } });
   }
   show("game");
+  started = performance.now();
   game.start(seed, attempt);
-  const pages = tutorialPages(retry);
-  showTutorial({
-    kicker: `${SCENARIO.title} · How to play`,
-    pages,
-    // A retry opens on the last page: the scoring reminder and the retry note.
-    startAt: retry ? pages.length - 1 : 0,
-    startLabel: retry ? "Start again" : "Start case 1",
-    onStart: () => $("#casefile").querySelector<HTMLElement>("h2")?.focus(),
-    onLastPage: bindSettings,
-  });
+
 }
 
 addHelpButton(() => {
@@ -155,4 +150,8 @@ addHelpButton(() => {
   showTutorial({ kicker: `${SCENARIO.title} · How to play`, pages: tutorialPages(false), startLabel: "Back to the game", midGame: true, onStart: () => {}, onLastPage: bindSettings });
 });
 
+const syncSound=soundSwitch($(".top .title"),enabled=>{
+  settings.sound=enabled;
+  saveSettings(settings);
+});
 briefing();

@@ -1,5 +1,5 @@
 import { createRng, shuffle } from "../../sim/rng";
-import type { CueKind, Decision, Habit, HabitId, Message, Quality, Rating, Summary, Verdict, VerifyRoute } from "./types";
+import type { CueKind, Decision, Habit, HabitId, Message, Quality, Rating, Scenario, Summary, Verdict, VerifyRoute } from "./types";
 
 // Pure rules and scoring for Phishing Speed Drill v2 (no DOM). The v1 rules carry over:
 // accuracy carries the score, evidence and streaks reward explaining the decision, and speed
@@ -105,6 +105,25 @@ export function scoreDecision(
       total: accuracyPoints + evidencePoints + streakPoints + speed,
     },
     streakAfter,
+  };
+}
+
+// A separate six-message practice. Keep the original reference file and never mix employers.
+export function focusRound(base: Scenario, decisions: readonly Decision[], seed: string): Scenario {
+  const rng = createRng(seed);
+  const priority = (message: Message) => {
+    const d = decisions.find(entry => entry.messageId === message.id);
+    if (!d) return 1;
+    if (d.quality !== "correct") return 3;
+    return d.weakPicked.length || !d.strongPicked.length ? 2 : 0;
+  };
+  const pool = shuffle(rng, [...base.messages]).sort((a,b) => priority(b) - priority(a));
+  const messages = shuffle(rng, pool.slice(0,6)).map((message,i): Message => ({
+    ...message, batch: i < 2 ? 1 : i < 4 ? 2 : 3, guided: i === 0,
+  }));
+  return {
+    ...base, id: base.id + "-focus", title: base.title + " · Focus round",
+    messages, channels: [...new Set(messages.map(m => m.channel))],
   };
 }
 

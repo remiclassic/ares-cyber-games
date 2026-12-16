@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { clockText } from "../sim/engine";
+import { clockText, replay } from "../sim/engine";
 import { harmfulLevers, scoreRun, type Score } from "../sim/scoring";
 import type { Action, State } from "../sim/types";
 import { KindTag, cardTitle, personName } from "./bits";
@@ -19,27 +19,19 @@ function useDialogFocus() {
 export function Briefing({ onStart, onResume, onQuick, canResume }: { onStart: () => void; onResume: () => void; onQuick: () => void; canResume: boolean }) {
   const ref = useDialogFocus();
   return (
-    <div className="sg-overlay" ref={ref}>
+    <div className="sg-overlay sg-arrival" ref={ref}>
       <div className="sg-dialog sg-briefing" role="dialog" aria-modal="true" aria-labelledby="sg-brief-title">
-        <p className="sg-kicker">Incident 01 · 22:10</p>
+        <p className="sg-kicker">Tidewell · 22:10</p>
         <h2 id="sg-brief-title">The Second Step</h2>
-        {INC.briefing.map((p) => (
-          <p key={p}>{p}</p>
-        ))}
-        <ul className="sg-brief-keys">
-          <li>
-            <kbd>1</kbd>–<kbd>6</kbd> go to a station
-          </li>
-          <li>
-            <kbd>Esc</kbd> back to your desk
-          </li>
-          <li>
-            <kbd>F</kbd> flat view, no 3D
-          </li>
-        </ul>
+        <p>The wall says everything is fine. Customers can’t sign in.</p>
+        <p>Explore the room. Find the cause and stop the incident. Only your actions advance the clock.</p>
+        <details><summary>Full briefing &amp; controls</summary>
+          {INC.briefing.map(p => <p key={p}>{p}</p>)}
+          <p>1–6 · Stations　 Esc · Desk　 F · Flat view</p>
+        </details>
         <div className="sg-actions">
           <button className="sg-btn sg-btn-short" onClick={onQuick}>
-            Short on time? Quick rounds · 1 min each
+            Quick rounds · 1 min
           </button>
           {canResume && (
             <button className="sg-btn" onClick={onResume}>
@@ -47,7 +39,7 @@ export function Briefing({ onStart, onResume, onQuick, canResume }: { onStart: (
             </button>
           )}
           <button className="sg-btn sg-btn-primary" data-autofocus onClick={onStart}>
-            Sit down
+            Enter the room →
           </button>
         </div>
         <p className="sg-fine">Prototype. Tidewell, its staff and its customers are fictional. Content to be reviewed with incident responders.</p>
@@ -280,6 +272,16 @@ function LineChart({ title, series, yMax, suffix, minutes }: { title: string; se
 
 function describe(a: Action, s: State): string | null {
   switch (a.t) {
+    case "probe":
+      return INC.probes.find(p => p.id === a.id)?.label ?? "Checked a record";
+    case "ask":
+      return INC.topics.find(topic => topic.id === a.id)?.label ?? "Interviewed a colleague";
+    case "risk":
+      return "Reviewed the risk · " + leverLabel(a.id, s);
+    case "rule":
+      return "Updated a theory";
+    case "fill":
+      return "Edited the incident statement";
     case "lever":
       return leverLabel(a.id, s);
     case "handoff":
@@ -302,6 +304,10 @@ export function ScoreScreen({ g, onAgain }: { g: Game; onAgain: (sameSeed: boole
   const s = g.s;
   const score: Score = useMemo(() => scoreRun(INC, s), [s]);
   const history: HistoryEntry[] = useMemo(() => loadHistory(), []);
+  const [cursor, setCursor] = useState(0);
+  const index = Math.min(cursor, Math.max(0, s.log.length - 2));
+  const before = useMemo(() => replay(INC, s.seed, s.log.slice(0, index)), [s, index]);
+  const previous = history.find(h => h.seed === s.seed);
   const minutes = s.series.map((p) => p.minute);
   const repointed = s.pulls.find((p) => p.id === "probe")?.minute ?? Infinity;
   const wall = s.series.map((p) => (p.minute >= repointed ? p.signin : 100));
@@ -319,13 +325,15 @@ export function ScoreScreen({ g, onAgain }: { g: Game; onAgain: (sameSeed: boole
         </h2>
         <p className="sg-lede">{score.outcome.text}</p>
         <div className="sg-axes">
-          {score.axes.map((a) => (
+          {score.axes.map((a,i) => (
             <div className="sg-axis-tile" key={a.id}>
               <span>{a.title}</span>
               <strong>
                 {a.points}
                 <small> / {a.max}</small>
               </strong>
+              <meter min={0} max={a.max} value={a.points} aria-label={a.title} />
+              {previous && <small>{a.points - previous.axes[i] > 0 ? "+" : ""}{a.points - previous.axes[i]} vs previous run</small>}
             </div>
           ))}
           <div className="sg-axis-tile is-total">
@@ -337,6 +345,16 @@ export function ScoreScreen({ g, onAgain }: { g: Game; onAgain: (sameSeed: boole
           </div>
         </div>
 
+        {steps.length > 0 && <section className="sg-rewind">
+          <h3>Replay a decision</h3>
+          <label htmlFor="sg-scrub">M+{before.minute} · Before you took action {index + 1} of {steps.length}</label>
+          <input disabled={steps.length < 2} id="sg-scrub" type="range" min={0} max={steps.length - 1} value={index} onChange={e => setCursor(Number(e.target.value))} />
+          <div aria-live="polite">
+            <strong>{describe(s.log[index],s)}</strong>
+            <p>{before.cardOrder.length} cards held · {before.pulls.length} switches used · {before.harm.length} harmful effects</p>
+          </div>
+          <button className="sg-btn sg-btn-primary" onClick={() => g.fork(index)}>Try another choice from M+{before.minute}</button>
+        </section>}
         <h3>What the wall said, and what was true</h3>
         <div className="sg-charts">
           <LineChart

@@ -1,8 +1,11 @@
-import { play } from "../../ui/audio";
+import "./map.css";
+import { project, coral, mint, cyan, gold, type Site, type Route } from "../../ui/diorama";
+import { fly } from "../../ui/flight";
+import { effect, play } from "../../ui/audio";
 import { renderNextStep, type NextStep } from "../../ui/tutorial";
 import { $, announce, esc } from "../../ui/dom";
 import type { DefenseHost } from "../host";
-import { MAX_DAMAGE, apply, control, createGame, currentWave, deployed, frictionOf, prefs, technique } from "../sim/engine";
+import { MAX_DAMAGE, apply, control, createGame, currentWave, deployed, frictionOf, runWave, prefs, technique } from "../sim/engine";
 import type { Campaign, CampaignRun, Command, Control, Effect, GameState, Scenario, StageId, Step } from "../sim/types";
 import { ICONS, stageIcon } from "./icons";
 
@@ -32,6 +35,8 @@ function primaryStage(scenario: Scenario, entry: Control): StageId {
 export class DefenseGame {
   state: GameState;
   private reveal = 99;
+  private table = false;
+  private selected: {stage:StageId; row:number} | null = null;
   private timer = 0;
 
   constructor(
@@ -41,12 +46,63 @@ export class DefenseGame {
     private readonly onDone: (state: GameState) => void,
   ) {
     this.state = createGame(scenario, "init");
+    let dragged: string | null = null;
+    const endDrag = () => {
+      dragged=null;
+      $("#board").querySelectorAll(".drop-site").forEach(el=>el.classList.remove("drop-site"));
+    };
+    $("#catalog").addEventListener("dragstart",event=>{
+      const card=(event.target as HTMLElement).closest<HTMLElement>("[data-drag-control]");
+      if(!card || !event.dataTransfer)return;
+      dragged=card.dataset.dragControl!;
+      event.dataTransfer.setData("text/plain",dragged);
+      event.dataTransfer.effectAllowed="copy";
+      $("#board").querySelectorAll<HTMLElement>(".fort").forEach(site=>{
+        if(this.optionsAt(site.dataset.site as StageId,Number(site.dataset.row)).some(c=>c.id===dragged))site.classList.add("drop-site");
+      });
+    });
+    $("#catalog").addEventListener("dragend",endDrag);
+    $("#board").addEventListener("dragover",event=>{
+      if(dragged && (event.target as HTMLElement).closest(".drop-site"))event.preventDefault();
+    });
+    $("#board").addEventListener("drop",event=>{
+      event.preventDefault();
+      const site=(event.target as HTMLElement).closest<HTMLElement>(".drop-site");
+      const id=dragged;
+      endDrag();
+      if(!id || !site || this.state.phase!=="plan")return;
+      this.selected={stage:site.dataset.site as StageId,row:Number(site.dataset.row)};
+      this.deploy(id);
+    });
+    $("#board").addEventListener("click", event => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+      if (!button) return;
+      if (button.dataset.view) {
+        this.table = !this.table;
+        this.selected = null;
+      } else if (button.dataset.site && this.state.phase === "plan") {
+        this.selected = {stage:button.dataset.site as StageId,row:Number(button.dataset.row)};
+        play("click");
+      } else return;
+      this.render();
+      if (this.selected && matchMedia("(max-width: 1180px)").matches) $("#catalog").scrollIntoView({block:"start"});
+    });
+    $("#intel").addEventListener("change", event => {
+      const select = event.target;
+      if (!(select instanceof HTMLSelectElement) || select.id !== "outage") return;
+      this.outage = select.value;
+      const trial = document.createElement("div");
+      trial.innerHTML = this.stressTest();
+      $("#trial-results").innerHTML = trial.querySelector("#trial-results")!.innerHTML;
+    });
     for (const id of ["#intel", "#catalog", "#submit-slot"]) $(id).addEventListener("click", (event) => this.onAction(event));
   }
 
   start(seed: string, attempt: number): void {
     window.clearInterval(this.timer);
+    this.selected = null;
     this.state = createGame(this.scenario, seed, attempt);
+    this.outage = "";
     this.reveal = 99;
     this.host.started(seed);
     this.render();
@@ -66,7 +122,11 @@ export class DefenseGame {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-act]");
     if (!target || (target as HTMLButtonElement).disabled) return;
     const { act, id, value } = target.dataset;
-    if (act === "deploy") this.deploy(id!);
+    if (act === "all") {
+      this.selected = null;
+      this.render();
+      $("#catalog h2").focus();
+    } else if (act === "deploy") this.deploy(id!);
     else if (act === "remove") this.remove(id!);
     else if (act === "launch") this.launch();
     else if (act === "answer") this.answer(Number(value));
@@ -76,7 +136,7 @@ export class DefenseGame {
   private deploy(id: string): void {
     if (!this.run({ type: "deploy", control: id })) return;
     this.host.record({ verb: "configured", object: id, result: { action: "deploy" } });
-    play("deliver");
+    effect("install");
     announce(`${control(this.scenario, id).name} deployed. ${this.state.creditsLeft} credits left.`);
     this.render();
   }
@@ -90,6 +150,8 @@ export class DefenseGame {
   }
 
   private launch(): void {
+    this.selected = null;
+    this.outage = "";
     if (!this.run({ type: "launch" })) return;
     const record = this.state.records[this.state.records.length - 1];
     this.host.record({ verb: "launched", object: record.waveId, result: { score: record.score.total, deployed: record.deployed } });
@@ -109,8 +171,11 @@ export class DefenseGame {
         this.finishReveal();
         return;
       }
+      const stage = this.scenario.stages[this.reveal-1];
+      if(record.runs.some(run=>run.stoppedAt===stage.id))effect("seal",(this.reveal-3)/3);
+      else if(record.runs.some(run=>run.steps.some(s=>s.stage===stage.id)))effect("glide",(this.reveal-3)/3);
       this.renderBoard();
-    }, 650);
+    }, 800);
   }
 
   private finishReveal(): void {
@@ -167,6 +232,29 @@ export class DefenseGame {
       <div class="count"><strong>${this.state.waveIndex + 1}/${this.scenario.waves.length}</strong><span>Wave</span></div>`;
   }
 
+  // Simulate a single outage against a copy of the plan. Never commit the trial to the wave.
+  private outage = "";
+  private stressTest(): string {
+    const controls = deployed(this.state);
+    if (!controls.includes(this.outage)) this.outage = "";
+    if (!controls.length) return "";
+    const wave = currentWave(this.state);
+    const runs = runWave(this.scenario, wave, controls.filter(id => id !== this.outage), this.state.variant);
+    return `<section class="stress">
+      <label for="outage">Resilience lab</label>
+      <select id="outage">
+        <option value="">All controls online</option>
+        ${controls.map(id => `<option value="${esc(id)}" ${this.outage === id ? "selected" : ""}>Offline · ${esc(control(this.scenario, id).short)}</option>`).join("")}
+      </select>
+      <div aria-live="polite" id="trial-results">${runs.map((run,i) => `<div class="trace">
+        <b>${esc(wave.campaigns[i].id.toUpperCase())}</b>
+        <span aria-hidden="true">${this.scenario.stages.map(stage => `<i class="${run.stoppedAt === stage.id ? "stop" : run.steps.some(step => step.stage === stage.id) ? "past" : ""}"></i>`).join("")}</span>
+        <strong>${run.stopped ? "Stopped" : "Impact"}</strong>
+      </div>`).join("")}</div>
+      <small>Simulate one outage for free.</small>
+    </section>`;
+  }
+
   private renderIntel(): void {
     const wave = currentWave(this.state);
     const record = this.state.phase === "result" && !this.animating ? this.state.records[this.state.records.length - 1] : null;
@@ -208,12 +296,13 @@ export class DefenseGame {
       <div class="d-scroll">
         <p class="kicker">Wave ${this.state.waveIndex + 1} of ${this.scenario.waves.length} · +${wave.credits} credits</p>
         <h3 class="case-title">${esc(wave.title)}</h3>
-        <p class="brief">${esc(wave.brief)}</p>
-        ${this.state.waveIndex === 0 ? `<div class="coach"><strong>How it works.</strong> A campaign has to get through every stage, left to right. Blocking it at <em>any</em> stage stops it. Depth means it would <em>still</em> be stopped if that one control failed. A foothold always costs something, so stopping campaigns early matters too.</div>` : ""}
+        <details><summary>Threat briefing</summary><p class="brief">${esc(wave.brief)}</p></details>
+        ${this.state.phase === "plan" ? this.stressTest() : ""}
+        ${this.state.waveIndex === 0 ? `<details><summary>Mission guide</summary><div class="coach"><strong>How it works.</strong> A campaign has to get through every stage, left to right. Blocking it at <em>any</em> stage stops it. Depth means it would <em>still</em> be stopped if that one control failed. A foothold always costs something, so stopping campaigns early matters too.</div></details>` : ""}
         <h4 class="sub-head">Campaigns this wave</h4>
         <ul class="campaigns">${wave.campaigns
           .map(
-            (campaign) => `<li><span class="tok">${esc(campaign.id.toUpperCase())}</span><div><strong>${esc(campaign.name)}</strong><span class="muted small">${esc(campaign.actor)}</span><p>${esc(campaign.intel)}</p></div></li>`,
+            (campaign) => `<li><span class="tok">${esc(campaign.id.toUpperCase())}</span><div><strong>${esc(campaign.name)}</strong><details><summary>${esc(campaign.actor)}</summary><p>${esc(campaign.intel)}</p></details></div></li>`,
           )
           .join("")}</ul>
         <p class="legend-line"><span class="eff block">${ICONS.block}Blocks</span><span class="eff detect">${ICONS.detect}Detects</span><span class="eff recover">${ICONS.recover}Recovers</span></p>
@@ -253,6 +342,45 @@ export class DefenseGame {
     const controls = this.state.phase === "plan" ? deployed(this.state) : this.state.records[this.state.records.length - 1].deployed;
     const record = this.state.phase === "plan" ? null : this.state.records[this.state.records.length - 1];
     const stages = this.scenario.stages;
+    const board = $("#board");
+    board.classList.toggle("tactical",!this.table);
+    const toggle = `<button class="view-swap" data-view="swap" data-key="view">${this.table ? "3D map" : "Detailed grid"}</button>`;
+    if (!this.table) {
+      const sites:Site[] = [], routes:Route[] = [];
+      const content = wave.campaigns.map((campaign,row) => {
+        const run = record?.runs[row];
+        const y = (row + .63) * 90 / wave.campaigns.length + 6;
+        const blocks = this.blockedStages(campaign,controls);
+        let prev:Site | undefined;
+        const nodes = stages.map((stage,col) => {
+          const x = 16+18*col;
+          const current = this.selected?.row===row && this.selected.stage===stage.id;
+          const step = run && col < this.reveal ? run.steps.find(item => item.stage===stage.id) : null;
+          const stop = step?.result==="blocked" || step?.result==="contained";
+          const protectedHere = blocks.includes(stage.name.toLowerCase());
+          const color = step ? stop ? mint : step.result==="detected" || step.result==="recovered" ? gold : coral : protectedHere ? mint : cyan;
+          const site:Site = {model:stage.id,x,y,color,active:current,shield:stop || (!run && protectedHere)};
+          sites.push(site);
+          if(prev) routes.push({from:prev,to:site,color:step?coral:0x4783bc,lit:!!step});
+          prev=site;
+          const label = step ? RESULT_LABEL[step.result] : !run && protectedHere ? "Blocked" : stage.short;
+          return `<button type="button" class="fort" data-site="${stage.id}" data-row="${row}" data-key="fort-${row}-${col}" style="left:${x}%;top:${y}%;--signal:#${color.toString(16).padStart(6,"0")}" aria-pressed="${current}" aria-label="${esc(campaign.name)} · ${esc(stage.name)} · ${label}" ${run?"disabled":""}>
+            <i>${stageIcon(stage.id)}</i><span>${esc(label)}</span></button>`;
+        }).join("");
+        const endpoint = run?.stopped ? stages.findIndex(stage=>stage.id===run.stoppedAt) : 5;
+        const at = run ? Math.min(endpoint,this.reveal-1) : -1;
+        const landed = !!run && this.reveal>endpoint;
+        const path = Math.max(0,at);
+        return `<span class="crew" style="top:${y}%">${esc(campaign.id.toUpperCase())}</span>
+          <div class="invader ${landed && run?.stopped?"halted":""}" style="top:${y}%;left:${at<0?6:Math.min(96,12+18*path)}%;--jump:${at<0||!this.animating||this.reveal-1>endpoint?"0":at===0?"-6cqw":"-18cqw"}">${landed && run?.stopped?"✓":`<span class="flight-unit" aria-hidden="true">➤</span>`}</div>${nodes}`;
+      }).join("");
+      board.innerHTML = `<div class="map-tools"><strong>${record?"Wave replay":"Pick a building or drag a defense onto it"}</strong>${toggle}</div>
+        <div class="fort-map">${content}</div>
+        <div class="map-key"><span>➤ Campaign</span><span>◈ Blocked stage</span><span>◎ Selected site</span></div>`;
+      fly(board,"intruder");
+      project($("#board .fort-map"),sites,routes,(w,h)=>Math.min(w*.135,h/(wave.campaigns.length*2.25),116));
+      return;
+    }
     const effectAt = (stage: StageId) => {
       const out: { id: string; effect: Effect | "responds" }[] = [];
       for (const id of controls) {
@@ -289,7 +417,7 @@ export class DefenseGame {
       })
       .join("");
     $("#board").innerHTML = `
-      <div class="grid" role="table" aria-label="Attack chain board">
+      <div class="map-tools">${toggle}</div><div class="grid" role="table" aria-label="Attack chain board">
         <div class="row head" role="row"><div class="who" role="columnheader"><span class="muted small">Campaign</span></div>${header}<div class="jewel-head" role="columnheader">${ICONS.impact}<strong>Crown jewels</strong><span class="muted small">${esc(this.scenario.crownJewels)}</span></div></div>
         ${rows}
       </div>`;
@@ -330,11 +458,28 @@ export class DefenseGame {
     </div>`;
   }
 
+  private optionsAt(stage:StageId,row:number):Control[] {
+    const campaign = currentWave(this.state).campaigns[row];
+    const ids = stage==="execution" ? prefs(campaign,this.state.variant,"initial").map(id => technique(this.scenario,id).leadsTo!) : prefs(campaign,this.state.variant,stage);
+    return this.scenario.controls.filter(c => ids.some(id=>c.effects[id]) || (c.responds && this.scenario.controls.some(other=>ids.some(id=>other.effects[id]==="detect"))));
+  }
+
   private renderCatalog(): void {
     const planning = this.state.phase === "plan";
+    if (planning && this.selected) {
+      const {stage,row} = this.selected;
+      const campaign = currentWave(this.state).campaigns[row];
+      const options = this.optionsAt(stage,row);
+      $("#catalog").innerHTML = `<div class="col-head"><h2 tabindex="-1">${stageIcon(stage)}${esc(this.scenario.stages.find(s=>s.id===stage)!.short)}</h2><button class="view-swap" data-act="all">All controls</button></div>
+      <div class="d-scroll"><strong>${esc(campaign.name)}</strong>${this.planCell(campaign,stage,deployed(this.state))}
+        <h4 class="sub-head">Available defenses</h4>
+        ${options.map(entry=>this.controlCard(entry,true)).join("")}
+      </div>`;
+      return;
+    }
     const groups = this.scenario.stages.map((stage) => ({ stage, items: this.scenario.controls.filter((entry) => primaryStage(this.scenario, entry) === stage.id) }));
     $("#catalog").innerHTML = `
-      <div class="col-head"><h2>${ICONS.layers}Controls</h2><span>${this.state.creditsLeft} credits</span></div>
+      <div class="col-head"><h2 tabindex="-1">${ICONS.layers}Controls</h2><span>${this.state.creditsLeft} credits</span></div>
       <div class="d-scroll">
         ${groups
           .filter((group) => group.items.length)
@@ -359,9 +504,9 @@ export class DefenseGame {
     if (locked) button = `<span class="state">${ICONS.lock}In service</span>`;
     else if (added) button = `<button class="btn small-btn" data-act="remove" data-id="${entry.id}" data-key="c-${entry.id}" ${planning ? "" : "disabled"}>${ICONS.minus}Remove</button>`;
     else button = `<button class="btn small-btn primary" data-act="deploy" data-id="${entry.id}" data-key="c-${entry.id}" ${planning && entry.cost <= this.state.creditsLeft ? "" : "disabled"} aria-label="Deploy ${esc(entry.name)}, ${entry.cost} credits">${ICONS.plus}Deploy</button>`;
-    return `<article class="ctl ${locked ? "locked" : added ? "added" : ""}">
+    return `<article ${planning && !locked && !added && !this.table && entry.cost<=this.state.creditsLeft ? `draggable="true" data-drag-control="${entry.id}"` : ""} class="ctl ${locked ? "locked" : added ? "added" : ""}">
       <header><strong>${esc(entry.name)}</strong><span class="cost" title="Cost">${entry.cost}</span></header>
-      <p class="small">${esc(entry.detail)}</p>
+      <details><summary>How it works</summary><p class="small">${esc(entry.detail)}</p></details>
       <ul class="effects">${effects}${entry.responds ? `<li class="eff-line responds">${ICONS.responds}<span><b>Responds</b> to every detection, one stage later</span></li>` : ""}</ul>
       <footer><span class="fr fr-${entry.friction}" title="${esc(entry.frictionNote)}">${ICONS.friction}Friction ${entry.friction}<em>${esc(entry.frictionNote)}</em></span>${button}</footer>
     </article>`;
@@ -396,9 +541,9 @@ export class DefenseGame {
       const record = this.state.records[this.state.records.length - 1];
       if (this.animating) {
         label = "Running";
-        text = `Watch each campaign move left to right. <strong>Blocked</strong> and <strong>Contained</strong> stop it; <strong>Ran</strong> means it got through that stage.`;
+        text = `Watch for green shields and red breaches.`;
       } else if (record.check && !record.answer) {
-        text = `<strong>Read the wave report</strong> on the left: green stops had a backup layer, amber ones were a single point of failure, red ones got through. Then answer the question.`;
+        text = `Review the result and answer the question.`;
         targets = ["#intel .check"];
       } else {
         tone = "ready";
@@ -415,19 +560,18 @@ export class DefenseGame {
       if (friction > wave.frictionAllowance) {
         tone = "warn";
         label = "Check";
-        text = `Friction is <strong>${friction}</strong>, over the <strong>${wave.frictionAllowance}</strong> the business accepts this wave. That will cost friction points.`;
-        hint = "Remove a high-friction control, or swap it for a quieter one that blocks the same technique.";
+        text = `Friction over budget · ${friction}/${wave.frictionAllowance}.`;
+        hint = "Try a lower-friction defense.";
         targets = ["#status .count"];
       } else if (this.state.added.length === 0 && this.state.waveIndex === 0) {
-        text = `Pick a control in the <strong>Controls</strong> panel on the right, read what it <strong>Blocks</strong>, and press <strong>Deploy</strong>. You have ${this.state.creditsLeft} credits.`;
-        hint = "Start by finding a control that blocks a technique in one of the campaign rows on the board.";
+        text = this.selected || this.table ? "Choose a defense and press <strong>Deploy</strong>." : "Select a building to see which defenses can stop the campaign.";
+        hint = "";
         targets = ["#catalog .col-head"];
       } else if (open.length) {
-        text = `From the board: <strong>${open.map((campaign) => esc(campaign.name)).join(", ")}</strong> ${open.length > 1 ? "are" : "is"} not fully blocked at any stage yet.`;
-        hint = "Block every technique listed in one cell of that row, or rely on detection only if the 24×7 SOC is deployed to respond.";
+        text = `Open lanes · <strong>${open.map(c=>esc(c.id.toUpperCase())).join(" / ")}</strong> · Block every option at one stage or pair detection with response.`;
+        hint = "";
       } else if (thin.length && this.state.creditsLeft >= cheapest) {
-        text = `Every campaign is blocked somewhere. For depth, give <strong>${thin.map((campaign) => esc(campaign.name)).join(", ")}</strong> a second blocked stage, so one failed control does not let it through.`;
-        hint = `Or press ${runLabel} now: you have ${this.state.creditsLeft} credits left, and they carry over.`;
+        text = `Add a backup layer to ${thin.map(c=>esc(c.id.toUpperCase())).join(" / ")} or run the wave.`;
         targets = ['[data-act="launch"]'];
       } else {
         tone = "ready";

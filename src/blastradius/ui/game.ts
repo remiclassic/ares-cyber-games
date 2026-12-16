@@ -1,4 +1,8 @@
-import { play } from "../../ui/audio";
+import { project, cyan, mint, coral, violet, gold, type Site, type Route } from "../../ui/diorama";
+import "./map.css";
+import { consistent, truthOf } from "../sim/logic";
+import { fly } from "../../ui/flight";
+import { effect, play } from "../../ui/audio";
 import { renderNextStep, type NextStep } from "../../ui/tutorial";
 import { $, announce, esc, isModalOpen } from "../../ui/dom";
 import type { BlastHost } from "../host";
@@ -41,6 +45,7 @@ export function toast(message: string, kind: "reward" | "warn" | "" = ""): void 
 export class BlastGame {
   state: GameState;
   private selected: Selection = null;
+  private brush:Decision|null=null;
   private caseStarted = performance.now();
 
   constructor(
@@ -52,14 +57,35 @@ export class BlastGame {
     document.addEventListener("keydown", (event) => this.onKey(event));
     $("#map").addEventListener("click", (event) => {
       const target = (event.target as HTMLElement).closest<HTMLElement>("[data-select]");
+      if (target?.dataset.select==="host" && this.brush && this.state.phase==="play") {
+        this.selected={type:"host",id:target.dataset.id!};
+        return this.decide(target.dataset.id!,this.state.decisions.get(target.dataset.id!)===this.brush?null:this.brush);
+      }
       if (target) this.select({ type: target.dataset.select as "host" | "sensor", id: target.dataset.id! });
     });
+    const brushes=document.createElement("div");
+    brushes.id="map-brush";
+    brushes.setAttribute("role","group");
+    brushes.setAttribute("aria-label","Host marking tool");
+    $("#map").before(brushes);
+    brushes.addEventListener("click",event=>{
+      const tool=(event.target as Element).closest<HTMLElement>("[data-brush]");
+      if(!tool)return;
+      this.brush=(tool.dataset.brush || null) as Decision|null;
+      effect("switch");
+      this.render();
+    });
+    const tools = document.createElement("div");
+    tools.id = "map-actions";
+    tools.addEventListener("click",event=>this.onAction(event));
+    $("#map").after(tools);
     $("#details").addEventListener("click", (event) => this.onAction(event));
     $("#casefile").addEventListener("click", (event) => this.onAction(event));
     $("#submit-slot").addEventListener("click", (event) => this.onAction(event));
   }
 
   start(seed: string, attempt: number): void {
+    this.brush=null;
     this.state = createGame(this.scenario, seed, attempt);
     this.selected = null;
     this.caseStarted = performance.now();
@@ -73,6 +99,7 @@ export class BlastGame {
 
   private run(command: Command): boolean {
     const result = apply(this.state, command);
+    if (result.ok) this.preview = null;
     if (!result.ok) {
       toast(result.error, "warn");
       play("setback");
@@ -102,7 +129,7 @@ export class BlastGame {
     const sensor = this.sensorById(sensorId);
     const count = readingOf(this.state, sensorId)!;
     this.host.record({ verb: "inspected", object: sensorId, result: { count } });
-    play(count > 0 ? "alarm" : "deliver");
+    effect("sweep",this.sensorById(sensorId).x/65-.75);
     announce(`${sensor.label}: ${count} of ${sensor.covers.length} hosts behind it show the indicator.`);
     this.render();
   }
@@ -111,7 +138,7 @@ export class BlastGame {
     if (!this.run({ type: "triage", host: hostId })) return;
     const found = triageResult(this.state, hostId)!;
     this.host.record({ verb: "triaged", object: hostId, result: { found } });
-    play(found ? "alarm" : "deliver");
+    effect(found?"radio":"pin",this.hostById(hostId).x/65-.75);
     announce(`${this.hostById(hostId).label}: ${found ? "indicator found" : "no sign of the indicator"}.`);
     this.render();
   }
@@ -122,7 +149,7 @@ export class BlastGame {
     if (next && this.state.decisions.get(hostId) === next) return;
     if (!this.run({ type: "decide", host: hostId, decision: next })) return;
     this.host.record({ verb: "assessed", object: hostId, result: { decision: next } });
-    play("click");
+    effect(next==="isolate"?"seal":next==="keep"?"install":"pin",this.hostById(hostId).x/65-.75);
     announce(`${this.hostById(hostId).label}: ${next ? DECISIONS[next].label : "decision cleared"}.`);
     this.render();
   }
@@ -154,6 +181,7 @@ export class BlastGame {
       this.onDone(this.state);
       return;
     }
+    this.brush=null;
     this.selected = null;
     this.caseStarted = performance.now();
     this.render();
@@ -165,6 +193,14 @@ export class BlastGame {
     const target = (event.target as HTMLElement).closest<HTMLElement>("[data-act]");
     if (!target || (target as HTMLButtonElement).disabled) return;
     const { act, id, value } = target.dataset;
+    if (act === "pattern" || act === "hide-pattern") {
+      const count = this.possibilities().length;
+      this.preview = act === "pattern" ? ((this.preview ?? -1) + 1) % count : null;
+      this.render();
+      if (act === "pattern" && count === 1) $("#casefile [data-act=hide-pattern]").focus();
+      if (act === "hide-pattern") $("#casefile [data-act=pattern]").focus();
+      return;
+    }
     if (act === "read") this.read(id!);
     else if (act === "triage") this.triage(id!);
     else if (act === "decide") this.decide(id!, value as Decision);
@@ -178,7 +214,8 @@ export class BlastGame {
     if (isModalOpen() || $("#game").hidden) return;
     if (event.target instanceof HTMLInputElement || event.ctrlKey || event.metaKey || event.altKey) return;
     const selected = this.selected;
-    if (event.key === "Escape" && selected) {
+    if (event.key === "Escape" && (selected || this.brush)) {
+      this.brush=null;
       this.select(null);
       return;
     }
@@ -200,6 +237,7 @@ export class BlastGame {
     this.renderCasefile();
     this.renderMap();
     this.renderDetails();
+    this.renderMapActions();
     this.renderFooter();
     this.renderNext();
     if (focusKey) document.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
@@ -212,6 +250,26 @@ export class BlastGame {
       <div class="clock ${left < this.scenario.costs.triage ? "low" : ""}" title="Case time left">${ICONS.clock}<span>${left}<small> min</small></span></div>
       <div class="count"><strong>${this.state.caseIndex + 1}/${this.scenario.cases.length}</strong><span>Case</span></div>
       <div class="count"><strong>${decided}/${this.def.hosts.length}</strong><span>Decided</span></div>`;
+  }
+
+  private preview: number | null = null;
+
+  private possibilities(): number[] {
+    return consistent(this.def, truthOf(this.def, this.state.variant), this.state);
+  }
+
+  private hypothesisPanel(): string {
+    if (!this.state.reads.size && !this.state.triages.size) return "";
+    const sets = this.possibilities();
+    const mask = this.preview === null ? null : sets[this.preview];
+    const names = this.def.hosts.filter((_,i) => mask !== null && (mask & (1 << i))).map(h => esc(h.label));
+    return `<section class="hypotheses">
+      <strong>${sets.length} possible ${sets.length === 1 ? "pattern" : "patterns"}</strong>
+      <small>Possible groups, not confirmed cases.</small>
+      ${mask === null ? "" : `<p aria-live="polite">Pattern ${this.preview! + 1} · ${names.join(", ") || "No affected hosts"}</p>`}
+      <div><button class="btn small" data-act="pattern" data-key="pattern" ${mask !== null && sets.length === 1 ? "disabled" : ""}>${mask === null ? "Preview on map" : sets.length === 1 ? "Only pattern" : "Next pattern →"}</button>
+      ${mask === null ? "" : '<button class="btn small" data-act="hide-pattern" data-key="hide-pattern">Clear</button>'}</div>
+    </section>`;
   }
 
   private renderCasefile(): void {
@@ -260,7 +318,8 @@ export class BlastGame {
       <div class="d-scroll">
         <p class="kicker">Case ${this.state.caseIndex + 1} of ${this.scenario.cases.length} · ${esc(def.site)}</p>
         <h3 class="case-title">${esc(def.title)}</h3>
-        <p class="brief">${esc(def.brief)}</p>
+        <details><summary>Case briefing</summary><p class="brief">${esc(def.brief)}</p></details>
+        ${this.hypothesisPanel()}
         <p class="indicator">${ICONS.search}<span>Indicator: hosts that <strong>${esc(this.scenario.indicator)}</strong>.</span></p>
         <h4 class="sub-head">Evidence log</h4>
         ${
@@ -290,6 +349,10 @@ export class BlastGame {
   // ring on whatever it asks you to click. It describes the method, never the answer.
   private renderNext(): void {
     const bar = $("#next-step");
+    if(this.brush && this.state.phase==="play" && this.selected?.type!=="sensor"){
+      renderNextStep(bar,{label:DECISIONS[this.brush].label,text:"Tap hosts to mark or clear. Esc returns to Inspect."});
+      return;
+    }
     const def = this.def;
     const { readSensor, triage } = this.scenario.costs;
     let tone = "";
@@ -320,24 +383,21 @@ export class BlastGame {
         return marked > count || (marked < count && !watching);
       });
       if (sel?.type === "sensor" && !this.state.reads.has(sel.id) && left >= readSensor) {
-        text = `Press <strong>Read sensor</strong> in the right panel (or <kbd>R</kbd>) to see how many of its ${this.sensorById(sel.id).covers.length} computers are infected.`;
-        targets = ['[data-act="read"]'];
+        text = `Press <strong>Read sensor</strong> below the map (or <kbd>R</kbd>) to see how many of its ${this.sensorById(sel.id).covers.length} computers are infected.`;
+        targets = ['#map-actions [data-act="read"]'];
       } else if (unread.length === def.sensors.length && left >= readSensor) {
-        text = `<strong>Click a hexagon</strong> on the map to select a sensor, then read it.`;
-        hint = `Sensors are cheap (${readSensor} min) and each one covers several computers. Always start with them.`;
+        text = `Select a <strong>sensor marked ?</strong> to scan the connected devices.`;
+
         targets = unread.map((sensor) => `[data-key="s-${sensor.id}"]`);
       } else if (unread.length && left >= readSensor) {
-        text = `Read the other sensor${unread.length > 1 ? "s" : ""} too: <strong>${unread.length} still showing ?</strong>. Click ${unread.length > 1 ? "one" : "it"}, then press Read sensor.`;
+        text = `Scan the remaining sensors · <strong>${unread.length} left</strong>`;
         targets = unread.map((sensor) => `[data-key="s-${sensor.id}"]`);
       } else if (this.state.triages.size === 0 && undecided.length === def.hosts.length && left >= triage) {
-        text = `The counts say <strong>how many</strong> computers are infected, not which. Where they leave a real question, click that computer and press <strong>Triage host</strong> (${triage} min).`;
-        hint = def.guided
-          ? "Which computer would settle the most if you checked it? Look for the one both sensors can see."
-          : "Use the zeros first: a sensor that counted 0 clears every computer behind it. If the counts already settle everything, you can skip triage.";
+        text = `Unsure about a device? Triage it for ${triage} min.`;
+        hint = def.guided ? "Look for the device both sensors see." : "";
         targets = selHost && triageResult(this.state, selHost) === null ? ['[data-act="triage"]'] : [];
       } else if (undecided.length) {
-        text = `Decide every computer: click one, then choose <strong>Isolate</strong>, <strong>Keep online</strong> or <strong>Watch</strong>. <strong>${undecided.length} left.</strong>`;
-        hint = "Aim to make each sensor's x/y badge match: computers you isolate behind it / its count.";
+        text = `Choose a tool, then tap hosts · <strong>${undecided.length} left</strong>`;
         targets = selHost && !this.state.decisions.has(selHost) ? ["#details .decisions"] : [];
       } else if (offBy) {
         tone = "warn";
@@ -358,9 +418,9 @@ export class BlastGame {
   private renderMap(): void {
     const def = this.def;
     const result = this.state.phase === "result" ? this.state.records[this.state.records.length - 1] : null;
-    const pos = (x: number, y: number) => `left:${6 + x * 0.88}%;top:${8 + y * 0.84}%`;
+    const pos = (x: number, y: number) => `left:${px(x)}%;top:${py(y)}%`;
     const px = (x: number) => 6 + x * 0.88;
-    const py = (y: number) => 8 + y * 0.84;
+    const py = (y: number) => 14 + y * .765;
     const sel = this.selected;
     const lines = def.sensors
       .flatMap((sensor) =>
@@ -382,13 +442,14 @@ export class BlastGame {
             data-select="sensor" data-id="${sensor.id}" data-key="s-${sensor.id}"
             aria-label="${esc(sensor.label)}: ${count === null ? "not read" : `counted ${count} of ${sensor.covers.length}`}${count === null ? "" : `, ${marked} marked for isolation`}">
             <span class="hex">${sensorIcon(sensor.kind)}<b>${count === null ? "?" : count}</b></span>
-            <span class="tag">${esc(sensor.label)}</span>
+            <span class="tag" title="${esc(sensor.label)}">${esc(sensor.kind.toUpperCase())} ${def.sensors.filter(s=>s.kind===sensor.kind).length>1?def.sensors.filter(s=>s.kind===sensor.kind).indexOf(sensor)+1:""}</span>
             ${count !== null && this.state.phase === "play" ? `<span class="match ${match}" title="Hosts you marked to isolate behind this sensor / its count">${marked}/${count}</span>` : ""}
           </button>`;
       })
       .join("");
+    const mask = this.preview === null ? null : this.possibilities()[this.preview];
     const hosts = def.hosts
-      .map((host) => {
+      .map((host, i) => {
         const decision = this.state.phase === "play" ? this.state.decisions.get(host.id) : (result?.decisions[host.id] as Decision | undefined);
         const tri = triageResult(this.state, host.id);
         const outcome = result?.outcomes.find((entry) => entry.host === host.id);
@@ -397,6 +458,7 @@ export class BlastGame {
           "node",
           "host",
           host.kind,
+          mask !== null && (mask & (1 << i)) ? "suspect" : "",
           tri === null ? "" : tri ? "tri-hot" : "tri-cool",
           decision ? `d-${decision}` : "",
           outcome ? `truth-${outcome.truth} v-${VERDICT[outcome.verdict].tone}` : "",
@@ -412,10 +474,67 @@ export class BlastGame {
       })
       .join("");
     $("#map").innerHTML = `<svg class="links" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${sensors}${hosts}`;
+    const devices:Site[] = def.hosts.map((h,i)=>{
+      const known = result ? result.outcomes.find(o=>o.host===h.id)?.truth==="compromised" : triageResult(this.state,h.id);
+      return {model:h.kind,x:px(h.x),y:py(h.y),active:sel?.id===h.id,shield:this.state.decisions.get(h.id)==="keep",
+        color:mask !== null && (mask & (1<<i)) ? gold : known===null ? cyan : known ? coral : mint};
+    });
+    const routes:Route[] = [];
+    const sensors3d:Site[] = def.sensors.map(s=>{
+      const count=readingOf(this.state,s.id);
+      const site:Site={model:"sensor",x:px(s.x),y:py(s.y),active:sel?.id===s.id,color:count===null?violet:count?coral:mint};
+      for(const id of s.covers){
+        const lit=sel?.id===s.id || sel?.id===id;
+        routes.push({from:site,to:devices[def.hosts.findIndex(h=>h.id===id)],lit,color:lit?cyan:count===null?0x3a507c:0x6989aa});
+      }
+      return site;
+    });
+    project($("#map"),[...devices,...sensors3d],routes,(w,h)=>Math.min(w*(def.guided ? .13 : .095),h*(def.guided ? .18 : .12),100));
+    const brush=$("#map-brush");
+    brush.innerHTML=result?"":`<button data-brush="" data-key="brush-inspect" aria-pressed="${!this.brush}">${ICONS.search} Inspect</button>`+
+      (Object.keys(DECISIONS) as Decision[]).map(id=>`<button data-brush="${id}" data-key="brush-${id}" title="${esc(DECISIONS[id].help)}" aria-pressed="${this.brush===id}">${ICONS[id]} ${DECISIONS[id].label}</button>`).join("");
+    const active=[...devices,...sensors3d].find(s=>s.active);
+    if(active && !result){
+      const map=$("#map");
+      const unit=document.createElement("span");
+      unit.className="flight-unit";
+      unit.setAttribute("aria-hidden","true");
+      unit.style.left=Math.min(94,active.x+6)+"%";
+      unit.style.top=Math.max(7,active.y-10)+"%";
+      map.append(unit);
+      fly(map,"scout",active.model==="sensor"?"scan":"idle");
+    }
     $("#map-title").innerHTML = `${ICONS.radius}${esc(def.title)}`;
-    $("#map-legend").innerHTML = result
+    $("#map-legend").innerHTML = mask !== null ? `<span class="legend">Dashed gold ring · possible pattern ${this.preview! + 1}</span>` : result
       ? `<span class="legend"><i class="lg truth"></i>Red ring = really compromised</span>`
-      : `<span class="legend"><i class="lg hexi"></i>Sensor · <i class="lg disci"></i>Host</span>`;
+      : `<span class="legend">? Sensor · Device</span>`;
+  }
+
+  private renderMapActions():void {
+    const root=$("#map-actions");
+    const sel=this.selected;
+    root.replaceChildren();
+    if(this.state.phase!=="play" || !sel)return;
+    const label=document.createElement("strong");
+    label.textContent=sel.type==="sensor"?this.sensorById(sel.id).label:this.hostById(sel.id).label;
+    root.append(label);
+    const reading=$("#details").querySelector(".reading strong")?.textContent;
+    if(reading){
+      const status=document.createElement("span");
+      status.setAttribute("role","status");
+      status.textContent=sel.type==="sensor"?reading+" / "+this.sensorById(sel.id).covers.length+" affected":reading;
+      root.append(status);
+    }
+    // Mirror the available actions, including cost, disabled state and selection.
+    for(const action of $("#details").querySelectorAll<HTMLButtonElement>(".act,.dec-btn")){
+      const button=action.cloneNode(true) as HTMLButtonElement;
+      button.dataset.key="map-"+action.dataset.key;
+      button.className="";
+      button.querySelector("kbd")?.remove();
+      button.querySelector("small")?.remove();
+      if(button.dataset.act==="triage")button.innerHTML=ICONS.search+" Triage · "+this.scenario.costs.triage+" min";
+      root.append(button);
+    }
   }
 
   private renderDetails(): void {
@@ -426,13 +545,13 @@ export class BlastGame {
       $("#details").innerHTML = `
         <div class="col-head"><h2>${ICONS.search}Details</h2></div>
         <div class="d-scroll empty">
-          <p>Select a <strong>sensor</strong> (hexagon) or a <strong>host</strong> on the map.</p>
-          <ul class="howto">
+          <h3>Scan the network</h3><p>Select a sensor or a device.</p>
+          <details><summary>Field guide</summary><ul class="howto">
             <li>${ICONS.dns}<span><strong>Sensors</strong> count how many hosts behind them show the indicator, but not which.</span></li>
             <li>${ICONS.search}<span><strong>Triage</strong> confirms one host. It costs ${this.scenario.costs.triage} minutes, so spend it where it settles the most.</span></li>
             <li>${ICONS.isolate}<span><strong>Decide</strong> every host: Isolate, Keep online, or Watch.</span></li>
           </ul>
-          <p class="muted small">Keys: select with Tab, then <kbd>R</kbd> read · <kbd>T</kbd> triage · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> decide · <kbd>0</kbd> clear · <kbd>Esc</kbd> deselect.</p>
+          </details><details><summary>Shortcuts</summary><p class="muted small">Keys: select with Tab, then <kbd>R</kbd> read · <kbd>T</kbd> triage · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> decide · <kbd>0</kbd> clear · <kbd>Esc</kbd> deselect.</p></details>
         </div>`;
       return;
     }
@@ -455,7 +574,7 @@ export class BlastGame {
                      : ""
                  }`
           }
-          <div class="why"><h4>Why only a count?</h4><p>${esc(sensor.why)}</p></div>
+          <details class="why"><summary>Why only a count?</summary><p>${esc(sensor.why)}</p></details>
           <h4 class="sub-head">Hosts behind it</h4>
           <ul class="behind">${sensor.covers
             .map((id) => {
@@ -495,7 +614,7 @@ export class BlastGame {
         ${
           tri === null
             ? playing
-              ? `<p class="small muted">Pull this host's EDR timeline and DNS cache. Confirms whether it shows the indicator.</p>
+              ? `<p class="small muted">Check this device for the indicator.</p>
                  <button class="btn act" data-act="triage" data-id="${host.id}" data-key="triage" ${left < this.scenario.costs.triage ? "disabled" : ""}>${ICONS.search}Triage host · ${this.scenario.costs.triage} min <kbd>T</kbd></button>
                  ${left < this.scenario.costs.triage ? `<p class="small warn-text">Not enough case time left for a triage.</p>` : ""}`
               : `<p class="small muted">Not triaged.</p>`

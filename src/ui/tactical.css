@@ -1,0 +1,28 @@
+#game .title p,#game .brand div,#game .tip { display:none }
+#game .title { display:flex; align-items:center; justify-content:center; gap:20px }
+#game .title h1 { font-size:clamp(18px,2vw,32px); letter-spacing:.06em }
+#game .title .help-btn { margin:0 }
+#game .status { padding:6px 0 }
+#game .brand svg { width:42px; height:42px }
+#game .col-head { padding:11px 12px }
+#game .col-head h2 { font-size:.82rem; letter-spacing:.09em }
+#game details summary { color:#9bcafa; font-weight:600; font-size:.8rem; cursor:pointer }
+#game .d-scroll { padding:12px; gap:10px }
+#game .case-title { font-size:1.15rem }
+#game .bottom { grid-template-columns:1fr auto }
+#game .steps { justify-self:start }
+#game .next-bar { margin:8px; padding:9px; font-size:.91rem }
+#game .board { order:-1 }
+@media(min-width:1181px){
+ #game { padding:10px 14px 6px; gap:8px }
+ #game .cols { grid-template-columns:clamp(228px,17vw,282px) 1fr clamp(260px,20vw,326px); gap:10px }
+ #game .board { order:0 }
+ #game .top { grid-template-columns:55px 1fr auto }
+ #game .title { justify-content:flex-start }
+}
+@media(max-width:1180px){
+ #game .bottom { grid-template-columns:1fr }
+ #game .top { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px }
+ #game .title { flex-wrap:wrap; gap:8px }
+ #game .status > div { padding:0 8px }
+}

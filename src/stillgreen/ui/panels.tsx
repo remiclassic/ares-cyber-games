@@ -123,10 +123,10 @@ export function RecordsPanel({ g }: P) {
 }
 
 // ---------------------------------------------------------------- 3. the glass (people)
-export function VoicesPanel({ g }: P) {
+export function VoicesPanel({ g,selected,select }: P & {selected:PersonId|null; select:(id:PersonId)=>void}) {
   const s = g.s;
   const waiting = s.prompts.map((p) => INC.prompts.find((d) => d.id === p.id)!.from);
-  const [who, setWho] = useState<PersonId>(() => waiting[0] ?? "noor");
+  const who=selected ?? waiting[0] ?? "noor";
   const person = INC.people.find((p) => p.id === who)!;
   const online = s.online.includes(who);
   const topics = INC.topics.filter((t) => t.person === who && (!t.when || t.when(s)));
@@ -136,12 +136,12 @@ export function VoicesPanel({ g }: P) {
   const terms = allTerms(INC, s);
   return (
     <>
-      <PanelHead title="The glass" sub="People report what they saw, and what they assume" />
+      <PanelHead title="The glass" sub="Interview the team" />
       <div className="sg-roster" role="tablist" aria-label="People">
         {INC.people.map((p) => {
           const on = s.online.includes(p.id);
           return (
-            <button key={p.id} role="tab" aria-selected={who === p.id} className={`sg-person${who === p.id ? " is-on" : ""}${on ? "" : " is-off"}`} onClick={() => setWho(p.id)}>
+            <button key={p.id} role="tab" aria-selected={who === p.id} className={`sg-person${who === p.id ? " is-on" : ""}${on ? "" : " is-off"}`} onClick={() => select(p.id)}>
               <Avatar id={p.id} />
               <span>
                 <strong>{p.name}</strong>

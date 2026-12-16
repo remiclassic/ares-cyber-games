@@ -18,6 +18,22 @@ body.psd2 {
 
 /* ---------- intro: scenario picker ---------- */
 .p2-intro-lead { font-size: 1.08rem; max-width: 68ch; color: #d6e2f5; }
+.p2-partner { flex:none; position:relative; background:linear-gradient(#112b4a,#060f25); border-bottom:1px solid #4478a5 }
+.scanner-scene:not(.modeled) { display:grid; place-items:center }
+.scanner-scene:not(.modeled)::before { content:"◎"; font-size:80px; color:#6cecd4 }
+.scanner-scene .flight-unit { height:93%; top:0; left:50%; transform:translateX(-50%) }
+.pinning #p2-slots { background:#224450; border-radius:8px; outline:2px dashed #79f5cd; outline-offset:5px }
+.p2-cue[draggable=true] .p2-cue-head { cursor:grab }
+.scanner-scene { height:clamp(125px,20vh,225px); position:relative; overflow:hidden }
+.scanner-scene::after { content:""; position:absolute; inset:0; background:linear-gradient(transparent 83%,#08142b); pointer-events:none }
+.scanner-tools { text-align:center; padding:6px 4px 10px; font-size:.84rem; color:#b9ebff }
+.scanner-tools div { display:flex; gap:5px; justify-content:center; margin-top:8px; flex-wrap:wrap }
+.scanner-tools button { display:flex; align-items:center; justify-content:center; padding:7px; min-width:36px; background:#142d54; border:1px solid #508bd1; border-radius:9px; color:#b9d7ff; cursor:pointer }
+.scanner-tools button:hover,.scanner-tools .found { background:#0c4f71; border-color:#68f2fa; color:white }
+.scanner-tools .pinned { border-color:#53f5c2; color:#69ffcb; background:#114047 }
+.scanner-tools .ico { width:18px; height:18px }
+#p2-inbox .p2-item-preview { display:none }
+@media(max-width:1000px),(max-height:680px){ .scanner-scene { display:none } }
 .p2-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 24px 0 18px; }
 .p2-card {
   display: flex; flex-direction: column; overflow: hidden; border-radius: 18px;
@@ -35,6 +51,8 @@ body.psd2 {
     repeating-linear-gradient(0deg, rgba(96, 165, 250, 0.08) 0 1px, transparent 1px 28px), #0a1430;
   border-bottom: 1px solid rgba(96, 165, 250, 0.25);
 }
+.p2-card-art .ares-scene { height:100%; border-radius:0 }
+.p2-card-body [data-focus] { margin-top:8px; color:#95f7ee }
 .p2-card-art span {
   display: grid; place-items: center; width: 58px; height: 58px; border-radius: 16px; color: #dff3ff;
   background: linear-gradient(180deg, #2466d6, #173f93); border: 1px solid #6aa8ff; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);

@@ -473,7 +473,7 @@ function url(entry: Entry, quick = false): string {
 }
 
 const card = (entry: Entry, index: number) => `
-  <article class="game-card">
+  <article class="game-card" id="guide-${index}">
     <p class="kicker">${index + 1} · ${entry.remix ? `remix · ${esc(entry.minutes)}` : `from ${esc(entry.origin)} · ${esc(entry.minutes)}`}</p>
     <h2>${esc(entry.title)}</h2>
     <p class="tag">${esc(entry.tagline)}</p>
@@ -527,3 +527,35 @@ $("#v2").addEventListener("click", openGame);
 $("#games").addEventListener("click", openGame);
 $("#core").addEventListener("click", openGame);
 $("#remixes").addEventListener("click", openGame);
+
+// Shortcuts use the catalog's URLs, seeds and tab preference.
+const updates = [
+  ["defense.html", "5–7 min", "Drag defenses onto the 3D map. Can you stop three waves as the attackers switch routes?", "#58daff", "M12 2 3 5v6q0 7 9 11 9-4 9-11V5Z M8 12l3 3 5-6"],
+  ["network-defense-v3.html", "90 sec quick round", "Inspect a request and guide the drone to Finance. Decide which traffic should get through.", "#ffcb68", "M2 3h7v6H2z M15 15h7v6h-7z M9 6h9v6 M6 9v9h9"],
+  ["blastradius.html", "4–6 min", "Read a sensor, then mark devices on the map. Contain the incident while keeping healthy systems online.", "#c5a4ff", "M12 2a10 10 0 1 0 10 10 M12 7a5 5 0 1 0 5 5 M12 12 21 3"],
+  ["stillgreen.html", "25–40 min full incident", "The dashboard looks fine. Visit the glass and select a coworker to find out what customers are experiencing.", "#65efaa", "M2 12h5l3-9 4 18 3-9h5"],
+  ["phishing-v2.html", "4 min per scenario", "Drag clues from a message into evidence. Decide whether to report it, verify it or mark it safe.", "#ff9b83", "M2 5h20v14H2z M2 6l10 8L22 6"],
+] as const;
+const latest = document.createElement("section");
+latest.id = "updated";
+latest.setAttribute("aria-labelledby", "updated-title");
+latest.innerHTML = `
+  <div class="update-heading">
+    <h2 class="section-title" id="updated-title">Recently updated</h2>
+    <a href="puzzles.html">Six cyber puzzles →</a>
+    <a href="#library">Full catalog ↓</a>
+  </div>
+  <div class="update-grid">${updates.map(([page, duration, challenge, color, path]) => {
+    const { entry, index } = numbered.find(item => item.entry.page === page)!;
+    return `<article style="--accent:${color}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>
+      <h3>${esc(entry.title)}</h3>
+      <small>${esc(duration)}</small>
+      <p>${esc(challenge)}</p>
+      <a class="btn primary" href="${entry.page}" data-index="${index}" aria-label="Playtest ${esc(entry.title)}">Playtest →</a>
+      <a href="#guide-${index}" aria-label="About ${esc(entry.title)} and video">About &amp; video</a>
+    </article>`;
+  }).join("")}</div>`;
+$(".seed-row").id = "library";
+$(".hub-head").after(latest);
+latest.addEventListener("click", openGame);

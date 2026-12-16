@@ -5,6 +5,7 @@ import type { Incident, PersonId, State } from "../sim/types";
 // shows only what the player has evidence for; everything else stays a grey ghost.
 
 export type RoomView = {
+  interview?: PersonId | null;
   minute: number;
   clockMinutes: number;
   tiles: { name: string; word: string; ok: boolean }[];

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { play, setSoundEnabled } from "../../ui/audio";
+import { effect, play, setSoundEnabled } from "../../ui/audio";
 import type { RoomApi } from "../room/view";
 import { roomView } from "../room/view";
 import { clockText } from "../sim/engine";
 import { scoreRun } from "../sim/scoring";
-import type { StationId } from "../sim/types";
+import type { PersonId, StationId } from "../sim/types";
 import { Avatar, STATIONS, personName } from "./bits";
 import { Aftermath, Briefing, DebriefForm, DeclareDialog, ScoreScreen } from "./end";
 import { BenchPanel, LeverPanel, RecordsPanel, TablePanel, VoicesPanel, WallPanel, tileStates } from "./panels";
@@ -73,6 +73,7 @@ export function App({ onQuick }: { onQuick: () => void }) {
   const [declaring, setDeclaring] = useState(false);
   const [seenAftermath, setSeenAftermath] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
+  const [person,setPerson] = useState<PersonId | null>(null);
   const [sound, setSound] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
@@ -81,10 +82,12 @@ export function App({ onQuick }: { onQuick: () => void }) {
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
 
   const go = useCallback((id: StationId | null) => {
+    effect("glide",id==="voices"?.65:id==="panel"?-.65:0);
+    setPerson(null);
     setStation(id);
     setArmed(null);
   }, []);
-  const view = useMemo(() => roomView(INC, s, armed), [s, armed]);
+  const view = useMemo(() => ({ ...roomView(INC, s, armed), interview: station === "voices" ? person : null }), [s, armed, station, person]);
   const shown: StationId | null = mode === "flat" ? station ?? "wall" : station;
   const overlay = briefing || declaring || s.phase !== "desk";
 
@@ -93,7 +96,8 @@ export function App({ onQuick }: { onQuick: () => void }) {
     if (mode !== "room" || !canvasRef.current || !labelsRef.current) return;
     let dead = false;
     import("../room/room")
-      .then((m) => (dead ? Promise.reject(new Error("left")) : m.createRoom(canvasRef.current!, labelsRef.current!, { onStation: (id) => go(id as StationId), reducedMotion: reduced, quality: params.get("quality"), levers: INC.levers.length })))
+      .then((m) => (dead ? Promise.reject(new Error("left")) : m.createRoom(canvasRef.current!, labelsRef.current!, { onStation: (id) => go(id as StationId),
+        onPerson:(id)=>{go("voices");setPerson(id);effect("radio",.6)}, reducedMotion: reduced, quality: params.get("quality"), levers: INC.levers.length })))
       .then((api) => {
         if (dead) return api.dispose();
         room.current = api;
@@ -135,7 +139,10 @@ export function App({ onQuick }: { onQuick: () => void }) {
   // ---- end of run
   const filed = useRef<string | null>(null);
   useEffect(() => {
-    if (s.phase !== "done") return;
+    if (s.phase !== "done") {
+      filed.current = null;
+      return;
+    }
     const key = `${s.seed}:${s.log.length}`;
     if (filed.current === key) return;
     filed.current = key;
@@ -184,13 +191,13 @@ export function App({ onQuick }: { onQuick: () => void }) {
       case "records":
         return <RecordsPanel {...p} />;
       case "voices":
-        return <VoicesPanel {...p} />;
+        return <VoicesPanel {...p} selected={person} select={id=>{setPerson(id);effect("radio",.35)}} />;
       case "bench":
         return <BenchPanel {...p} />;
       case "table":
         return <TablePanel {...p} />;
       case "panel":
-        return <LeverPanel {...p} armed={armed} arm={setArmed} />;
+        return <LeverPanel {...p} armed={armed} arm={id=>{effect("switch",-.55);setArmed(id)}} />;
     }
   };
 
