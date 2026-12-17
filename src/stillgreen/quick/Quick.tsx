@@ -63,7 +63,7 @@ function useDialogFocus(key: unknown) {
   return ref;
 }
 
-function QuickTutorial({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
+function QuickTutorial({ onBack, onContinue, replay = false }: { onBack: () => void; onContinue: () => void; replay?: boolean }) {
   const [stage, setStage] = useState<"evidence" | "switch" | "cause" | "call" | "done">("evidence");
   const ref = useDialogFocus(stage);
   return (
@@ -76,7 +76,8 @@ function QuickTutorial({ onBack, onContinue }: { onBack: () => void; onContinue:
         onKeyDown={(e) => {
           if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
           const key = e.key.toLowerCase();
-          if (stage === "evidence" && key === "1") setStage("switch");
+          if (replay && key === "escape") onBack();
+          else if (stage === "evidence" && key === "1") setStage("switch");
           else if (stage === "switch" && key === "q") setStage("cause");
           else if (stage === "call" && key === "c") setStage("done");
         }}
@@ -123,8 +124,16 @@ function QuickTutorial({ onBack, onContinue }: { onBack: () => void; onContinue:
           </li>
         </ol>
         <div className="sg-actions">
-          <button className="sg-btn" onClick={onBack}>Back to intro</button>
-          {stage === "done" && <button className="sg-btn sg-btn-primary" data-autofocus onClick={onContinue}>Continue to round 1</button>}
+          {replay ? (
+            <button className={`sg-btn${stage === "done" ? " sg-btn-primary" : ""}`} data-autofocus={stage === "done" ? "" : undefined} onClick={onBack}>
+              Return to shift
+            </button>
+          ) : (
+            <>
+              <button className="sg-btn" onClick={onBack}>Back to intro</button>
+              {stage === "done" && <button className="sg-btn sg-btn-primary" data-autofocus onClick={onContinue}>Continue to round 1</button>}
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -166,7 +175,7 @@ function Parts({ sc }: { sc: Score }) {
   );
 }
 
-function ResultDialog({ done, index, onNext }: { done: Done; index: number; onNext: () => void }) {
+function ResultDialog({ done, index, onNext, onTutorial }: { done: Done; index: number; onNext: () => void; onTutorial: () => void }) {
   const { round, s, sc } = done;
   const ref = useDialogFocus(round.id);
   const o = OUTCOMES[sc.outcome];
@@ -248,6 +257,7 @@ function ResultDialog({ done, index, onNext }: { done: Done; index: number; onNe
           {round.habit}
         </p>
         <div className="sg-actions">
+          <button className="sg-btn" onClick={onTutorial}>Tutorial</button>
           <button className="sg-btn sg-btn-primary" data-autofocus onClick={onNext}>
             {last ? "See the shift" : "Next round"}
           </button>
@@ -257,7 +267,7 @@ function ResultDialog({ done, index, onNext }: { done: Done; index: number; onNe
   );
 }
 
-function SummaryDialog({ done, best, onAgain, onFull }: { done: Done[]; best: number; onAgain: (same: boolean) => void; onFull: () => void }) {
+function SummaryDialog({ done, best, onAgain, onFull, onTutorial }: { done: Done[]; best: number; onAgain: (same: boolean) => void; onFull: () => void; onTutorial: () => void }) {
   const ref = useDialogFocus("summary");
   const total = Math.round(done.reduce((sum, d) => sum + d.sc.total, 0) / Math.max(1, done.length));
   const kinds: Record<Kind, number> = { observed: 0, reported: 0, inferred: 0 };
@@ -328,6 +338,7 @@ function SummaryDialog({ done, best, onAgain, onFull }: { done: Done[]; best: nu
         </ul>
         <p className="sg-fine">Best shift on this device: {Math.max(best, total)} / 100. Nothing is scored on speed. The minute is only the limit.</p>
         <div className="sg-actions">
+          <button className="sg-btn" onClick={onTutorial}>Tutorial</button>
           <button className="sg-btn" onClick={onFull}>
             Play the full incident · 25–40 min
           </button>
@@ -350,6 +361,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
   const shift = useMemo(() => pickShift(ROUNDS, seed, recent), [seed, recent]);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("intro");
+  const [replayingTutorial, setReplayingTutorial] = useState(false);
   const [s, setS] = useState<State>(start);
   const [done, setDone] = useState<Done[]>([]);
   const [pick, setPick] = useState<string | null>(null);
@@ -379,7 +391,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
     [round],
   );
   useEffect(() => {
-    if (phase !== "play" || !timed) return;
+    if (phase !== "play" || !timed || replayingTutorial) return;
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
@@ -388,7 +400,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
       setS((cur) => step(round, cur, { t: "tick", ms }));
     }, 100);
     return () => window.clearInterval(id);
-  }, [phase, timed, round]);
+  }, [phase, timed, round, replayingTutorial]);
 
   // Last ten seconds: one soft tick a second.
   const sec = seconds(s.left);
@@ -478,7 +490,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
 
   // ---- keys: 1-6 pull, Q W E R T flip, C calls
   useEffect(() => {
-    if (phase !== "play") return;
+    if (phase !== "play" || replayingTutorial) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toLowerCase();
@@ -493,12 +505,19 @@ export function Quick({ onFull }: { onFull: () => void }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const briefRef = useDialogFocus(`${phase}:${index}`);
+  const briefRef = useDialogFocus(`${phase}:${index}:${replayingTutorial}`);
   const paperRef = useRef<HTMLElement>(null);
+  const tutorialButton = useRef<HTMLButtonElement>(null);
+  const openTutorial = () => setReplayingTutorial(true);
+  const closeTutorial = () => {
+    setReplayingTutorial(false);
+    if (phase === "play") requestAnimationFrame(() => tutorialButton.current?.focus());
+  };
   useEffect(() => {
     if (phase === "play") paperRef.current?.querySelector<HTMLElement>("h2")?.focus();
   }, [phase, index]);
-  const playing = phase === "play";
+  const playing = phase === "play" && !replayingTutorial;
+  const showingTutorial = phase === "tutorial" || replayingTutorial;
   const frac = s.left / ROUND_MS;
   const shiftScore = done.reduce((sum, d) => sum + d.sc.total, 0);
 
@@ -507,7 +526,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
       {mode === "room" && <canvas ref={canvasRef} className="sg-canvas" aria-hidden="true" />}
       {mode === "room" && <div ref={labelsRef} className="sg-labels" aria-hidden="true" />}
 
-      <header className="sg-top" inert={phase === "tutorial"}>
+      <header className="sg-top" inert={showingTutorial}>
         <div className="sg-brand">
           <p>
             <b>Project Ares</b> / Quick rounds
@@ -529,6 +548,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
           </div>
         </div>
         <div className="sg-tools">
+          {phase === "play" && <button className="sg-btn sg-btn-quiet" ref={tutorialButton} disabled={!!s.ended} onClick={openTutorial}>Tutorial</button>}
           <button className="sg-btn sg-btn-quiet" onClick={onFull}>
             Full incident
           </button>
@@ -541,7 +561,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
         </div>
       </header>
 
-      <div className="sg-left" inert={phase === "tutorial"}>
+      <div className="sg-left" inert={showingTutorial}>
         <div className="sgq-brief" aria-label="The situation">
           <p className="sg-kicker">
             {round.clock} · {round.title}
@@ -557,7 +577,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
         </div>
       </div>
 
-      <section className="sg-paper sgq-paper" ref={paperRef} aria-label="This round" key={`${seed}:${index}`} inert={phase === "tutorial"}>
+      <section className="sg-paper sgq-paper" ref={paperRef} aria-label="This round" key={`${seed}:${index}`} inert={showingTutorial}>
         <header className={`sgq-clock${frac <= 1 / 6 ? " is-low" : frac <= 1 / 3 ? " is-mid" : ""}`}>
           <div>
             <h2 tabIndex={-1}>{round.title}</h2>
@@ -703,7 +723,8 @@ export function Quick({ onFull }: { onFull: () => void }) {
         </div>
       )}
       {phase === "tutorial" && <QuickTutorial onBack={() => setPhase("intro")} onContinue={startShift} />}
-      {phase === "brief" && (
+      {replayingTutorial && <QuickTutorial replay onBack={closeTutorial} onContinue={closeTutorial} />}
+      {phase === "brief" && !replayingTutorial && (
         <div className="sg-overlay" ref={briefRef}>
           <div className="sg-dialog sgq-briefing" role="dialog" aria-modal="true" aria-labelledby="sgq-brief-title">
             <p className="sg-kicker">
@@ -713,6 +734,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
             <p className="sg-lede">{round.situation}</p>
             <p className="sg-muted">Every tile on the wall reads OK.</p>
             <div className="sg-actions">
+              <button className="sg-btn" onClick={openTutorial}>Tutorial</button>
               <button className="sg-btn sg-btn-primary" data-autofocus onClick={begin}>
                 Start the minute
               </button>
@@ -720,8 +742,8 @@ export function Quick({ onFull }: { onFull: () => void }) {
           </div>
         </div>
       )}
-      {phase === "result" && done[index] && <ResultDialog done={done[index]} index={index} onNext={next} />}
-      {phase === "summary" && <SummaryDialog done={done} best={best} onAgain={again} onFull={onFull} />}
+      {phase === "result" && !replayingTutorial && done[index] && <ResultDialog done={done[index]} index={index} onNext={next} onTutorial={openTutorial} />}
+      {phase === "summary" && !replayingTutorial && <SummaryDialog done={done} best={best} onAgain={again} onFull={onFull} onTutorial={openTutorial} />}
     </div>
   );
 }
