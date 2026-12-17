@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { play, setSoundEnabled } from "../../ui/audio";
-import type { RoomApi, RoomView } from "../room/view";
+import { useRoom } from "../room/useRoom";
+import type { RoomView } from "../room/view";
 import { KindTag } from "../ui/bits";
 import { INC, newSeed } from "../ui/store";
 import { OUTCOMES, ROUND_MS, SHIFT_ROUNDS, pickShift, score, start, step, unlocked, type Action, type Kind, type Round, type Score, type State } from "./engine";
@@ -293,35 +294,13 @@ export function Quick({ onFull }: { onFull: () => void }) {
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
 
   // ---- the room, as a backdrop: the wall of this round's tiles
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const labelsRef = useRef<HTMLDivElement>(null);
-  const room = useRef<RoomApi | null>(null);
   const view = useMemo(() => roomView(round, phase === "summary"), [round, phase]);
-  useEffect(() => {
-    if (mode !== "room" || !canvasRef.current || !labelsRef.current) return;
-    let dead = false;
-    import("../room/room")
-      .then((m) => (dead ? Promise.reject(new Error("left")) : m.createRoom(canvasRef.current!, labelsRef.current!, { onStation: () => {}, reducedMotion: reduced, quality: params.get("quality"), levers: INC.levers.length })))
-      .then((api) => {
-        if (dead) return api.dispose();
-        room.current = api;
-        api.update(view);
-        api.focus("wall", true);
-      })
-      .catch((error) => {
-        if (dead) return;
-        console.warn("Still Green: 3D room unavailable, using the flat view.", error);
-        setMode("flat");
-      });
-    return () => {
-      dead = true;
-      room.current?.dispose();
-      room.current = null;
-    };
-    // Created once per mode switch; later changes go through update().
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-  useEffect(() => room.current?.update(view), [view]);
+  const { canvasRef, labelsRef, loading } = useRoom(mode === "room", view, "wall", {
+    onStation: () => {},
+    reducedMotion: reduced,
+    quality: params.get("quality"),
+    levers: INC.levers.length,
+  }, () => setMode("flat"));
   useEffect(() => setSoundEnabled(sound), [sound]);
 
   // ---- the minute
@@ -610,6 +589,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
           <div className="sg-dialog sg-briefing" role="dialog" aria-modal="true" aria-labelledby="sgq-intro-title">
             <p className="sg-kicker">Quick rounds · {SHIFT_ROUNDS} minutes</p>
             <h2 id="sgq-intro-title">One minute. One call.</h2>
+            {loading && <p className="sg-room-status"><span role="status">Preparing the 3D room…</span> <button className="sg-link" onClick={() => setMode("flat")}>Use flat view</button></p>}
             <p>Five small incidents at Tidewell, a minute each. In every one of them the wall is green.</p>
             <ol className="sgq-steps">
               <li>

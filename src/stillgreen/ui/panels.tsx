@@ -69,7 +69,7 @@ export function WallPanel({ g }: P) {
 }
 
 // ---------------------------------------------------------------- 2. records
-export function RecordsPanel({ g }: P) {
+export function RecordsPanel({ g, go, guided, onDismissGuide }: P & { guided: boolean; onDismissGuide: () => void }) {
   const s = g.s;
   const probes = INC.probes.filter((p) => p.station === "records");
   const groups = [...new Set(probes.map((p) => p.group))];
@@ -80,9 +80,23 @@ export function RecordsPanel({ g }: P) {
   return (
     <>
       <PanelHead title="Records" sub="Only what was written down. A question, then a way of looking." />
+      {guided && (
+        <aside className="sg-first-guide" aria-label="Tutorial">
+          <div role="status">
+            <strong>{s.results["tickets.reason"] ? "Follow the evidence" : "Your first move"}</strong>
+            <p>{s.results["tickets.reason"]
+              ? "Look for a pattern in the ticket reasons. Compare what customers reported with what the Sign-in log actually recorded. The table collects your evidence."
+              : "In Support tickets, choose Count by reason. It costs one incident minute and shows why customers are asking for help."}</p>
+          </div>
+          <div className="sg-guide-actions">
+            {s.results["tickets.reason"] && <button className="sg-link" onClick={() => go("table")}>Open the evidence table</button>}
+            <button className="sg-link" onClick={onDismissGuide}>Dismiss tutorial</button>
+          </div>
+        </aside>
+      )}
       <div className="sg-tabs" role="tablist" aria-label="Sources">
         {groups.map((name) => (
-          <button key={name} role="tab" aria-selected={group === name} className={`sg-tab${group === name ? " is-on" : ""}`} onClick={() => setGroup(name)}>
+          <button key={name} role="tab" aria-selected={group === name} className={`sg-tab${group === name ? " is-on" : ""}${guided && !s.results["tickets.reason"] && name === "Support tickets" && group !== name ? " sg-guide-target" : ""}`} onClick={() => setGroup(name)}>
             {name}
           </button>
         ))}
@@ -93,7 +107,7 @@ export function RecordsPanel({ g }: P) {
           .map((p) => (
             <button
               key={p.id}
-              className={`sg-btn${shown === p.id ? " is-on" : ""}`}
+              className={`sg-btn${shown === p.id ? " is-on" : ""}${guided && p.id === "tickets.reason" && !s.results[p.id] ? " sg-guide-target" : ""}`}
               onClick={() => {
                 if (g.act({ t: "probe", id: p.id })) setShown(p.id);
               }}

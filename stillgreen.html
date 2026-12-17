@@ -6,10 +6,15 @@
     <title>Still Green</title>
     <link rel="icon" href="data:," />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" />
+    <link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" />
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div role="status" style="position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#04070c;color:#e9eff7;font:1rem system-ui">
+        <strong style="font-size:1.5rem">Still Green</strong>
+        <p>Loading the incident…</p>
+      </div>
+    </div>
     <div id="live" class="sr-only" aria-live="polite"></div>
     <script type="module" src="/src/stillgreen/main.tsx"></script>
   </body>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { effect, play, setSoundEnabled } from "../../ui/audio";
-import type { RoomApi } from "../room/view";
+import { useRoom } from "../room/useRoom";
 import { roomView } from "../room/view";
 import { clockText } from "../sim/engine";
 import { scoreRun } from "../sim/scoring";
@@ -67,7 +67,9 @@ function Feed({ g, go }: { g: Game; go: (s: StationId) => void }) {
 export function App({ onQuick }: { onQuick: () => void }) {
   const g = useGame(params.get("seed") ?? "tidewell");
   const s = g.s;
-  const [mode, setMode] = useState<"room" | "flat">(params.has("flat") ? "flat" : "room");
+  const [mode, setMode] = useState<"room" | "flat">(() =>
+    params.has("flat") || (!params.has("quality") && matchMedia("(max-width: 720px) and (pointer: coarse)").matches) ? "flat" : "room",
+  );
   const [station, setStation] = useState<StationId | null>(null);
   const [briefing, setBriefing] = useState(true);
   const [declaring, setDeclaring] = useState(false);
@@ -75,9 +77,7 @@ export function App({ onQuick }: { onQuick: () => void }) {
   const [armed, setArmed] = useState<string | null>(null);
   const [person,setPerson] = useState<PersonId | null>(null);
   const [sound, setSound] = useState(true);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const labelsRef = useRef<HTMLDivElement>(null);
-  const room = useRef<RoomApi | null>(null);
+  const [guided, setGuided] = useState(false);
   const save = useMemo(() => loadSave(), []);
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
 
@@ -91,34 +91,20 @@ export function App({ onQuick }: { onQuick: () => void }) {
   const shown: StationId | null = mode === "flat" ? station ?? "wall" : station;
   const overlay = briefing || declaring || s.phase !== "desk";
 
-  // ---- the room
-  useEffect(() => {
-    if (mode !== "room" || !canvasRef.current || !labelsRef.current) return;
-    let dead = false;
-    import("../room/room")
-      .then((m) => (dead ? Promise.reject(new Error("left")) : m.createRoom(canvasRef.current!, labelsRef.current!, { onStation: (id) => go(id as StationId),
-        onPerson:(id)=>{go("voices");setPerson(id);effect("radio",.6)}, reducedMotion: reduced, quality: params.get("quality"), levers: INC.levers.length })))
-      .then((api) => {
-        if (dead) return api.dispose();
-        room.current = api;
-        api.update(view);
-        api.focus(station, true);
-      })
-      .catch((error) => {
-        if (dead) return;
-        console.warn("Still Green: 3D room unavailable, using the flat view.", error);
-        setMode("flat");
-      });
-    return () => {
-      dead = true;
-      room.current?.dispose();
-      room.current = null;
-    };
-    // The room is created once per mode switch; later changes go through update() and focus().
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-  useEffect(() => room.current?.update(view), [view]);
-  useEffect(() => room.current?.focus(station), [station]);
+  const { canvasRef, labelsRef, loading } = useRoom(mode === "room", view, station, {
+    onStation: (id) => go(id as StationId),
+    onPerson: (id) => { go("voices"); setPerson(id); effect("radio", .6); },
+    reducedMotion: reduced,
+    quality: params.get("quality"),
+    levers: INC.levers.length,
+  }, () => setMode("flat"));
+
+  function start(withGuide: boolean) {
+    setGuided(withGuide);
+    if (withGuide) go("records");
+    setBriefing(false);
+    post("started", { seed: s.seed });
+  }
 
   // ---- feedback: sound and announcements
   const seen = useRef({ feed: s.feed.length, cards: s.cardOrder.length, harm: s.harm.length });
@@ -189,7 +175,7 @@ export function App({ onQuick }: { onQuick: () => void }) {
       case "wall":
         return <WallPanel {...p} />;
       case "records":
-        return <RecordsPanel {...p} />;
+        return <RecordsPanel {...p} guided={guided} onDismissGuide={() => setGuided(false)} />;
       case "voices":
         return <VoicesPanel {...p} selected={person} select={id=>{setPerson(id);effect("radio",.35)}} />;
       case "bench":
@@ -234,6 +220,10 @@ export function App({ onQuick }: { onQuick: () => void }) {
           </div>
         </div>
         <div className="sg-tools">
+          {loading && !briefing && <span className="sg-room-status" role="status">Preparing 3D…</span>}
+          <button className="sg-btn sg-btn-quiet" disabled={s.phase !== "desk"} onClick={() => { setGuided(true); go("records"); }}>
+            Tutorial
+          </button>
           <button className="sg-btn sg-btn-quiet" aria-pressed={mode === "flat"} onClick={() => setMode(mode === "room" ? "flat" : "room")}>
             {mode === "room" ? "Flat view" : "Room view"} <kbd>F</kbd>
           </button>
@@ -292,10 +282,10 @@ export function App({ onQuick }: { onQuick: () => void }) {
         <Briefing
           canResume={!!save && s.log.length === 0}
           onQuick={onQuick}
-          onStart={() => {
-            setBriefing(false);
-            post("started", { seed: s.seed });
-          }}
+          onStart={() => start(true)}
+          onSkip={() => start(false)}
+          roomLoading={loading}
+          onFlat={() => setMode("flat")}
           onResume={() => {
             if (save) g.resume(save);
             setBriefing(false);

@@ -16,7 +16,15 @@ function useDialogFocus() {
   return ref;
 }
 
-export function Briefing({ onStart, onResume, onQuick, canResume }: { onStart: () => void; onResume: () => void; onQuick: () => void; canResume: boolean }) {
+export function Briefing({ onStart, onSkip, onResume, onQuick, canResume, roomLoading, onFlat }: {
+  onStart: () => void;
+  onSkip: () => void;
+  onResume: () => void;
+  onQuick: () => void;
+  canResume: boolean;
+  roomLoading: boolean;
+  onFlat: () => void;
+}) {
   const ref = useDialogFocus();
   return (
     <div className="sg-overlay sg-arrival" ref={ref}>
@@ -24,7 +32,11 @@ export function Briefing({ onStart, onResume, onQuick, canResume }: { onStart: (
         <p className="sg-kicker">Tidewell · 22:10</p>
         <h2 id="sg-brief-title">The Second Step</h2>
         <p>The wall says everything is fine. Customers can’t sign in.</p>
-        <p>Explore the room. Find the cause and stop the incident. Only your actions advance the clock.</p>
+        <ol className="sg-first-steps">
+          <li><strong>Investigate.</strong> Open Records and run a support-ticket query. Evidence actions advance the incident clock.</li>
+          <li><strong>Contain.</strong> Review your evidence at the table, then use the panel to apply a fix it supports.</li>
+          <li><strong>Verify.</strong> Check whether the fix worked, then select Declare resolved to write your debrief.</li>
+        </ol>
         <details><summary>Full briefing &amp; controls</summary>
           {INC.briefing.map(p => <p key={p}>{p}</p>)}
           <p>1–6 · Stations　 Esc · Desk　 F · Flat view</p>
@@ -38,10 +50,12 @@ export function Briefing({ onStart, onResume, onQuick, canResume }: { onStart: (
               Carry on where you left off
             </button>
           )}
-          <button className="sg-btn sg-btn-primary" data-autofocus onClick={onStart}>
+          <button className="sg-btn sg-btn-primary" data-autofocus onClick={onStart}>Guide me</button>
+          <button className="sg-btn" onClick={onSkip}>
             Enter the room →
           </button>
         </div>
+        {roomLoading && <p className="sg-room-status"><span role="status">Preparing the 3D room…</span> <button className="sg-link" onClick={onFlat}>Use flat view</button></p>}
         <p className="sg-fine">Prototype. Tidewell, its staff and its customers are fictional. Content to be reviewed with incident responders.</p>
       </div>
     </div>

@@ -75,12 +75,13 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, ht
   return node;
 }
 
-export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement, opts: RoomOptions): Promise<RoomApi> {
+export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement, opts: RoomOptions, signal: AbortSignal, onReady: () => void): Promise<RoomApi> {
   // Tile and switch labels are drawn to canvases, so the display face has to be in before we draw.
   if (document.fonts?.load) {
     const wait = Promise.all(["600 34px", "700 25px", "800 104px"].map((f) => document.fonts.load(`${f} "Exo 2"`)));
-    await Promise.race([wait, new Promise((r) => setTimeout(r, 1500))]).catch(() => undefined);
+    await Promise.race([wait, new Promise((r) => setTimeout(r, 500))]).catch(() => undefined);
   }
+  signal.throwIfAborted();
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false });
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -91,13 +92,22 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030509);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const environment = new RoomEnvironment();
-  const env = pmrem.fromScene(environment, 0.04);
-  environment.dispose();
-  scene.environment = env.texture;
-  scene.environmentIntensity = 0.16;
-  pmrem.dispose();
+  const forced = opts.quality === "high" || opts.quality === "medium" || opts.quality === "low" ? opts.quality : null;
+  // Software WebGL can take seconds per frame before the normal quality sampler warms up.
+  const gl = renderer.getContext();
+  const debug = gl.getExtension("WEBGL_debug_renderer_info");
+  const software = debug && /swiftshader|llvmpipe|software renderer|microsoft basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
+  let tier: Tier = forced ?? (software ? "low" : (navigator.hardwareConcurrency ?? 8) <= 4 ? "medium" : "high");
+  let env: THREE.WebGLRenderTarget | undefined;
+  if (tier !== "low") {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const environment = new RoomEnvironment();
+    env = pmrem.fromScene(environment, 0.04);
+    environment.dispose();
+    scene.environment = env.texture;
+    scene.environmentIntensity = 0.16;
+    pmrem.dispose();
+  }
 
   const camera = new THREE.PerspectiveCamera(50, 16 / 9, 0.1, 60);
   const set = buildSet(scene, opts.levers);
@@ -141,12 +151,6 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
   };
 
   // ---- quality
-  const forced = opts.quality === "high" || opts.quality === "medium" || opts.quality === "low" ? (opts.quality as Tier) : null;
-  // Software WebGL can take seconds per frame before the normal quality sampler warms up.
-  const gl = renderer.getContext();
-  const debug = gl.getExtension("WEBGL_debug_renderer_info");
-  const software = debug && /swiftshader|llvmpipe|software renderer|microsoft basic render/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
-  let tier: Tier = forced ?? (software ? "low" : (navigator.hardwareConcurrency ?? 8) <= 4 ? "medium" : "high");
   const casters: THREE.Light[] = [];
   scene.traverse((o) => {
     const light = o as THREE.Light;
@@ -255,6 +259,7 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
   let last = performance.now();
   let t = 0;
   let disposed = false;
+  let drawn = false;
   // Frame-time watch: step the quality down if this machine cannot hold the room.
   let frames = 0;
   let spent = 0;
@@ -330,6 +335,10 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
     film.uniforms.time.value = opts.reducedMotion ? 0 : t;
     if (tier === "low") renderer.render(scene, camera);
     else composer.render(dt);
+    if (!drawn) {
+      drawn = true;
+      onReady();
+    }
 
     camera.updateMatrixWorld();
     for (const h of hots) place(h.node, h.at, station === null, true);
@@ -412,7 +421,7 @@ export async function createRoom(canvas: HTMLCanvasElement, labels: HTMLElement,
           mat.dispose();
         }
       });
-      env.dispose();
+      env?.dispose();
       for (const pass of composer.passes) pass.dispose();
       composer.dispose();
       renderer.renderLists.dispose();

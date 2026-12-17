@@ -1,8 +1,9 @@
 import "./style.css";
-import { StrictMode, useState } from "react";
+import { lazy, StrictMode, Suspense, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Quick } from "./quick/Quick";
-import { App } from "./ui/App";
+
+const Quick = lazy(() => import("./quick/Quick").then(({ Quick }) => ({ default: Quick })));
+const App = lazy(() => import("./ui/App").then(({ App }) => ({ default: App })));
 
 // Two ways to play: the full incident, or quick rounds of a minute each (?quick).
 function Root() {
@@ -14,7 +15,11 @@ function Root() {
     window.history.replaceState(null, "", url);
     setQuick(next);
   };
-  return quick ? <Quick onFull={() => swap(false)} /> : <App onQuick={() => swap(true)} />;
+  return (
+    <Suspense fallback={<div className="sg-preload" role="status"><strong>Still Green</strong><span>Loading the incident…</span></div>}>
+      {quick ? <Quick onFull={() => swap(false)} /> : <App onQuick={() => swap(true)} />}
+    </Suspense>
+  );
 }
 
 createRoot(document.getElementById("app")!).render(

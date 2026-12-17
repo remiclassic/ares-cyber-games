@@ -36,6 +36,14 @@ kbd { font: 600 0.7rem "JetBrains Mono", monospace; padding: 1px 6px; border-rad
 .sg { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(1200px 700px at 30% 30%, #0a1622, var(--bg)); }
 .sg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sg-labels { position: absolute; inset: 0; pointer-events: none; z-index: 10; overflow: hidden; }
+.sg-preload { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; text-align: center; }
+.sg-preload strong { font-size: 1.5rem; }
+.sg-room-status { color: var(--muted); font-size: .84rem; }
+.sg-first-steps { list-style: decimal; padding-left: 1.4em; display: grid; gap: 8px; }
+.sg-first-guide { margin: 10px 14px 0; padding: 8px 12px; border-left: 3px solid var(--cyan); background: #112638; font-size: .86rem; }
+.sg-guide-actions { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 4px; }
+.sg-guide-target { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.sg-guide-target:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
 .sg-top { position: absolute; inset: 0 0 auto 0; z-index: 20; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; padding: 12px 18px 22px; background: linear-gradient(to bottom, rgba(3, 6, 11, 0.94), rgba(3, 6, 11, 0.6) 65%, transparent); }
 .sg-brand p { font: 600 0.66rem "Exo 2", sans-serif; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
 .sg-brand p b { color: var(--cyan); }
@@ -337,6 +345,19 @@ button.sg-tag.is-waiting { border-color:#ffcc74; color:#ffdd8a }
 }
 @media (prefers-reduced-motion: reduce) {
   .sg-paper, .sg-aftermath li { animation: none; }
+}
+@media (max-width: 720px) {
+  .sg:not(.sgq) { overflow: auto; }
+  .sg:not(.sgq) .sg-top { position: relative; padding: 12px; }
+  .sg:not(.sgq) .sg-tools { flex-wrap: wrap; }
+  .sg:not(.sgq) .sg-gauges { gap: 5px; }
+  .sg:not(.sgq) .sg-gauge { flex: 1 1 100px; min-width: 0; padding: 6px 8px; }
+  .sg:not(.sgq) .sg-left { position: relative; inset: auto; width: auto; margin: 0 12px; }
+  .sg:not(.sgq) .sg-nav { order: 0; }
+  .sg:not(.sgq) .sg-feed { max-height: 150px; }
+  .sg:not(.sgq) .sg-paper { position: relative; inset: auto; width: auto; margin: 10px 12px 16px; backdrop-filter: none; }
+  .sg:not(.sgq) .sg-canvas, .sg:not(.sgq) .sg-labels, .sg:not(.sgq) .sg-overlay { position: fixed; }
+  .sg:not(.sgq) .sg-labels { pointer-events: none; }
 }
 
 /* ---------- quick rounds: one incident a minute ---------- */
