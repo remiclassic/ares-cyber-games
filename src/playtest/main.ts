@@ -254,7 +254,7 @@ const GAMES: readonly Entry[] = [
     tagline: "Every tile is green. Find out what is wrong anyway",
     origin: "an original Ares design",
     minutes: "25–40 min, or 1-minute rounds",
-    quick: "Quick rounds · 1 min each",
+    quick: "Quick rounds · Guided start",
     practises: "Running one long incident from a 3D incident room: pulling evidence that costs time, telling what was observed from what was reported or assumed, building a statement you can support, and choosing containment in the right order while the clock and the people keep moving.",
     watch: ["Do testers reach for the restart and the rollback before they have read anything?", "When they declare it resolved, can they say which cards they are relying on?", "Does the room help them find their way, or do they switch to the flat view?"],
     learn: [
@@ -512,7 +512,7 @@ const feature = (entry: Entry, index: number) => `
         <a class="btn primary" href="${entry.page}" data-index="${index}">Play the full incident</a>
         ${entry.quick ? `<a class="btn" href="${entry.page}?quick" data-index="${index}" data-quick="1">${esc(entry.quick)}</a>` : ""}
       </div>
-      ${entry.quick ? `<p class="muted small">Short on time? Quick rounds are five one-minute incidents built on the same habits.</p>` : ""}
+      ${entry.quick ? `<p class="muted small">Start with an untimed guided incident, then try four one-minute rounds.</p>` : ""}
     </div>
   </div>
   <h3>What people learn</h3>

@@ -90,12 +90,13 @@ function drain(s: State, ms: number): State {
   return left === 0 ? { ...s, left, ended: "timeout" } : { ...s, left };
 }
 
-export function step(round: Round, s: State, a: Action): State {
+export function step(round: Round, s: State, a: Action, evidenceCostsTime = true): State {
   if (!canDo(round, s, a)) return s;
   switch (a.t) {
     case "pull": {
       const src = round.sources.find((x) => x.id === a.id)!;
-      return drain({ ...s, pulled: [...s.pulled, a.id] }, src.cost * 1000);
+      const next = { ...s, pulled: [...s.pulled, a.id] };
+      return evidenceCostsTime ? drain(next, src.cost * 1000) : next;
     }
     case "switch": {
       const sw = round.switches.find((x) => x.id === a.id)!;

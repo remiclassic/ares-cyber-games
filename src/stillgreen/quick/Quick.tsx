@@ -37,6 +37,15 @@ type Done = { round: Round; s: State; sc: Score };
 type Phase = "intro" | "tutorial" | "brief" | "play" | "result" | "summary";
 
 const SWITCH_KEYS = ["q", "w", "e", "r", "t"];
+const padlock = ROUNDS.find(({ id }) => id === "padlock")!;
+const guidedRound: Round = {
+  ...padlock,
+  title: "The certificate warning",
+  situation: "Customers see a security warning instead of their lists. Find out why, restore safe access, and explain what went wrong.",
+  sources: padlock.sources.filter(({ id }) => id === padlock.cause),
+  switches: padlock.switches.filter(({ id }) => padlock.fix.includes(id)),
+};
+const challengeRounds = ROUNDS.filter(({ id }) => id !== guidedRound.id);
 const tone = (id: Score["outcome"]) => (id === "clean" ? "good" : id === "unexplained" || id === "scars" ? "part" : "bad");
 const seconds = (ms: number) => Math.ceil(ms / 1000);
 const clockFace = (ms: number) => seconds(ms) === 60 ? "1:00" : `0:${String(seconds(ms)).padStart(2, "0")}`;
@@ -90,7 +99,7 @@ function QuickTutorial({ onBack, onContinue, replay = false }: { onBack: () => v
             <strong>Pull evidence</strong>
             {stage === "evidence" ? (
               <>
-                <p>Open the kiosk log. In a real round, the cost shown comes off your minute.</p>
+                <p>Open the kiosk log. In later rounds, the cost shown comes off your minute.</p>
                 <button className="sg-btn sgq-source" data-autofocus onClick={() => setStage("switch")}>
                   <kbd>1</kbd><KindTag kind="observed" /><span>Kiosk log</span><span className="sg-cost">−8 s</span>
                 </button>
@@ -358,7 +367,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
   const saved = useMemo(() => loadSaved(), []);
   const [seed, setSeed] = useState(() => params.get("seed") ?? newSeed());
   const [recent, setRecent] = useState(saved.recent);
-  const shift = useMemo(() => pickShift(ROUNDS, seed, recent), [seed, recent]);
+  const shift = useMemo(() => [guidedRound, ...pickShift(challengeRounds, seed, recent).slice(0, SHIFT_ROUNDS - 1)], [seed, recent]);
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("intro");
   const [replayingTutorial, setReplayingTutorial] = useState(false);
@@ -371,6 +380,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
   const [sound, setSound] = useState(true);
   const [spent, setSpent] = useState<{ n: number; key: number } | null>(null);
   const round = shift[index];
+  const guided = index === 0;
   const reduced = useMemo(() => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, []);
 
   // ---- the room, as a backdrop: the wall of this round's tiles
@@ -386,12 +396,12 @@ export function Quick({ onFull }: { onFull: () => void }) {
   // ---- the minute
   const act = useCallback(
     (a: Action) => {
-      setS((cur) => step(round, cur, a));
+      setS((cur) => step(round, cur, a, !guided));
     },
-    [round],
+    [round, guided],
   );
   useEffect(() => {
-    if (phase !== "play" || !timed || replayingTutorial) return;
+    if (phase !== "play" || guided || !timed || replayingTutorial) return;
     let last = performance.now();
     const id = window.setInterval(() => {
       const now = performance.now();
@@ -400,7 +410,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
       setS((cur) => step(round, cur, { t: "tick", ms }));
     }, 100);
     return () => window.clearInterval(id);
-  }, [phase, timed, round, replayingTutorial]);
+  }, [phase, guided, timed, round, replayingTutorial]);
 
   // Last ten seconds: one soft tick a second.
   const sec = seconds(s.left);
@@ -472,7 +482,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
     const src = round.sources.find((x) => x.id === id)!;
     if (s.ended || s.pulled.includes(id)) return;
     act({ t: "pull", id });
-    setSpent({ n: src.cost, key: Date.now() });
+    if (!guided) setSpent({ n: src.cost, key: Date.now() });
     play("deliver");
     const live = document.getElementById("live");
     if (live) live.textContent = `${src.from}: ${src.says}`;
@@ -482,7 +492,11 @@ export function Quick({ onFull }: { onFull: () => void }) {
     act({ t: "switch", id });
     play("block");
   };
-  const call = () => act({ t: "call", cause: pick });
+  const fixApplied = guided && s.switched.some((sw) => sw.id === guidedRound.fix[0]);
+  const canCall = !guided || (fixApplied && pick === guidedRound.cause);
+  const call = () => {
+    if (canCall) act({ t: "call", cause: pick });
+  };
 
   const plates = round.switches.filter((sw) => unlocked(sw, s));
   const blanks = round.switches.length - plates.length;
@@ -507,6 +521,15 @@ export function Quick({ onFull }: { onFull: () => void }) {
 
   const briefRef = useDialogFocus(`${phase}:${index}:${replayingTutorial}`);
   const paperRef = useRef<HTMLElement>(null);
+  const whyRef = useRef<HTMLParagraphElement>(null);
+  const verifiedRef = useRef<HTMLParagraphElement>(null);
+  const foundCause = guided && s.pulled.includes(round.cause);
+  useEffect(() => {
+    if (foundCause) whyRef.current?.focus();
+  }, [foundCause]);
+  useEffect(() => {
+    if (fixApplied) verifiedRef.current?.focus();
+  }, [fixApplied]);
   const tutorialButton = useRef<HTMLButtonElement>(null);
   const openTutorial = () => setReplayingTutorial(true);
   const closeTutorial = () => {
@@ -581,24 +604,25 @@ export function Quick({ onFull }: { onFull: () => void }) {
         <header className={`sgq-clock${frac <= 1 / 6 ? " is-low" : frac <= 1 / 3 ? " is-mid" : ""}`}>
           <div>
             <h2 tabIndex={-1}>{round.title}</h2>
-            <p>{timed ? "One minute. Evidence costs seconds." : "No running clock. Evidence still costs seconds."}</p>
+            {!guided && <p>{timed ? "One minute. Evidence costs seconds." : "No running clock. Evidence still costs seconds."}</p>}
           </div>
-          <div className="sgq-time" role="timer" aria-label={`${sec} seconds left`}>
-            {spent && playing && (
-              <em key={spent.key} aria-hidden="true">
-                −{spent.n} s
-              </em>
-            )}
-            <strong>{clockFace(s.left)}</strong>
-          </div>
-          <span className="sgq-bar" aria-hidden="true">
-            <i style={{ width: `${(frac * 100).toFixed(1)}%` }} />
-          </span>
+          {guided ? <span className="sg-kicker">Guided · Untimed</span> : (
+            <>
+              <div className="sgq-time" role="timer" aria-label={`${sec} seconds left`}>
+                {spent && playing && <em key={spent.key} aria-hidden="true">−{spent.n} s</em>}
+                <strong>{clockFace(s.left)}</strong>
+              </div>
+              <span className="sgq-bar" aria-hidden="true">
+                <i style={{ width: `${(frac * 100).toFixed(1)}%` }} />
+              </span>
+            </>
+          )}
         </header>
 
         <div className="sg-scroll sgq-cols">
           <div className="sgq-col">
             <h3>Evidence</h3>
+            {guided && !foundCause && <p className="sg-muted">Check the certificate on the address customers actually use.</p>}
             <ul className="sgq-sources">
               {round.sources.map((src, i) => {
                 const got = s.pulled.includes(src.id);
@@ -610,15 +634,17 @@ export function Quick({ onFull }: { onFull: () => void }) {
                       <strong>{src.from}</strong>
                     </header>
                     <p>{src.says}</p>
-                    {earns && <p className="sg-gained">▸ Earned a switch: {earns.label}</p>}
+                    {guided ? (
+                      <p ref={whyRef} tabIndex={-1}><strong>Why this points to the fix.</strong> Browsers warn when a site’s certificate expires. This certificate belongs to the app customers use, so renew it there. The green HTTPS tile checks a different address.</p>
+                    ) : earns && <p className="sg-gained">▸ Earned a switch: {earns.label}</p>}
                   </li>
                 ) : (
                   <li key={src.id}>
-                    <button className="sg-btn sgq-source" disabled={!playing || !!s.ended} onClick={() => pull(src.id)}>
+                    <button className={`sg-btn sgq-source${guided ? " sg-guide-target" : ""}`} disabled={!playing || !!s.ended} onClick={() => pull(src.id)}>
                       <kbd>{i + 1}</kbd>
                       <KindTag kind={src.kind} />
                       <span>{src.from}</span>
-                      <span className="sg-cost">−{src.cost} s</span>
+                      <span className="sg-cost">{guided ? "Inspect" : `−${src.cost} s`}</span>
                     </button>
                   </li>
                 );
@@ -634,7 +660,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
                 const src = round.sources.find((x) => x.id === sw.needs);
                 return (
                   <li key={sw.id}>
-                    <button className={`sg-btn sgq-switch${sw.blunt ? " is-blunt" : sw.needs ? " is-earned" : ""}${on ? " is-on" : ""}`} disabled={!playing || !!s.ended || on} aria-pressed={on} onClick={() => flip(sw.id)}>
+                    <button className={`sg-btn sgq-switch${sw.blunt ? " is-blunt" : sw.needs ? " is-earned" : ""}${on ? " is-on" : ""}${guided && !on ? " sg-guide-target" : ""}`} disabled={!playing || !!s.ended || on} aria-pressed={on} onClick={() => flip(sw.id)}>
                       <kbd>{SWITCH_KEYS[i]?.toUpperCase()}</kbd>
                       <span>
                         {sw.label}
@@ -646,29 +672,30 @@ export function Quick({ onFull }: { onFull: () => void }) {
               })}
               {blanks > 0 && (
                 <li className="sg-blank-plates">
-                  {blanks} blank {blanks === 1 ? "plate" : "plates"}. Evidence earns {blanks === 1 ? "it" : "them"}.
+                  {guided ? "Inspect the certificate to unlock the targeted fix." : `${blanks} blank ${blanks === 1 ? "plate" : "plates"}. Evidence earns ${blanks === 1 ? "it" : "them"}.`}
                 </li>
               )}
             </ul>
+            {fixApplied && <p className="sg-gained" ref={verifiedRef} tabIndex={-1}><strong>Access verified.</strong> Before, the browser showed a warning. After renewal, a test visit opens the app without the warning. Select the cause you found, then call it resolved.</p>}
 
             <h3>The call</h3>
             <div className="sgq-call">
               <p className="sgq-ask">{round.ask}</p>
               <div className="sg-options" role="radiogroup" aria-label={round.ask}>
                 {terms.map((src) => (
-                  <button key={src.id} role="radio" aria-checked={pick === src.id} className={pick === src.id ? "is-picked" : ""} disabled={!playing || !!s.ended} onClick={() => setPick(src.id)}>
+                  <button key={src.id} role="radio" aria-checked={pick === src.id} className={pick === src.id ? "is-picked" : ""} disabled={!playing || !!s.ended || (guided && !fixApplied)} onClick={() => setPick(src.id)}>
                     <KindTag kind={src.kind} />
                     <span>{src.term!.text}</span>
                     <em>From: {src.from}</em>
                   </button>
                 ))}
-                <button role="radio" aria-checked={pick === null} className={pick === null ? "is-picked" : ""} disabled={!playing || !!s.ended} onClick={() => setPick(null)}>
+                {!guided && <button role="radio" aria-checked={pick === null} className={pick === null ? "is-picked" : ""} disabled={!playing || !!s.ended} onClick={() => setPick(null)}>
                   <span className="sg-kind sg-kind-inferred">—</span>
                   <span>I cannot say yet</span>
                   <em>{terms.length === 0 ? "Nothing you hold gives you anything to say." : "Call it without a cause."}</em>
-                </button>
+                </button>}
               </div>
-              <button className="sg-btn sg-btn-danger sgq-callit" disabled={!playing || !!s.ended} onClick={call}>
+              <button className="sg-btn sg-btn-danger sgq-callit" disabled={!playing || !!s.ended || !canCall} onClick={call}>
                 <kbd>C</kbd> Call it resolved
               </button>
             </div>
@@ -679,13 +706,13 @@ export function Quick({ onFull }: { onFull: () => void }) {
       {phase === "intro" && (
         <div className="sg-overlay" ref={briefRef}>
           <div className="sg-dialog sg-briefing" role="dialog" aria-modal="true" aria-labelledby="sgq-intro-title">
-            <p className="sg-kicker">Quick rounds · {SHIFT_ROUNDS} minutes</p>
+            <p className="sg-kicker">Quick rounds · {SHIFT_ROUNDS} incidents</p>
             <h2 id="sgq-intro-title">One minute. One call.</h2>
             {loading && <p className="sg-room-status"><span role="status">Preparing the 3D room…</span> <button className="sg-link" onClick={() => setMode("flat")}>Use flat view</button></p>}
-            <p>Five small incidents at Tidewell, a minute each. In every one of them the wall is green.</p>
+            <p>Start with a guided incident at your own pace. Then tackle four more incidents on your own.</p>
             <ol className="sgq-steps">
               <li>
-                <strong>Pull evidence.</strong> Each pull costs seconds. Look at what kind it is: observed, reported or inferred.
+                <strong>Pull evidence.</strong> In later rounds, each pull costs seconds. Look at what kind it is: observed, reported or inferred.
               </li>
               <li>
                 <strong>Flip switches.</strong> The blunt ones are always on the panel. The right one is earned by evidence.
@@ -732,11 +759,13 @@ export function Quick({ onFull }: { onFull: () => void }) {
             </p>
             <h2 id="sgq-brief-title">{round.title}</h2>
             <p className="sg-lede">{round.situation}</p>
-            <p className="sg-muted">Every tile on the wall reads OK.</p>
+            <p className="sg-muted">{guided
+              ? "The dashboard is green. This guided round has no timer or time costs."
+              : timed ? "You have one minute. Pulling evidence uses some of that time." : "There is no running clock. Pulling evidence still uses part of your minute."}</p>
             <div className="sg-actions">
               <button className="sg-btn" onClick={openTutorial}>Tutorial</button>
               <button className="sg-btn sg-btn-primary" data-autofocus onClick={begin}>
-                Start the minute
+                {guided ? "Start guided round" : timed ? "Start the minute" : "Start round"}
               </button>
             </div>
           </div>

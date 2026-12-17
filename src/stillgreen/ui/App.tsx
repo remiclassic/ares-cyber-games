@@ -262,7 +262,7 @@ export function App({ onQuick }: { onQuick: () => void }) {
                 <kbd>{st.key}</kbd>
                 <span>
                   <strong>{st.name}</strong>
-                  {mode === "flat" && <em>{st.sub}</em>}
+                  <em>{st.sub}</em>
                 </span>
                 {waiting && <span className="sg-dot">▲</span>}
               </button>

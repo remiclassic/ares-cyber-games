@@ -43,7 +43,7 @@ export function Briefing({ onStart, onSkip, onResume, onQuick, canResume, roomLo
         </details>
         <div className="sg-actions">
           <button className="sg-btn sg-btn-short" onClick={onQuick}>
-            Quick rounds · 1 min
+            Quick rounds · Guided start
           </button>
           {canResume && (
             <button className="sg-btn" onClick={onResume}>

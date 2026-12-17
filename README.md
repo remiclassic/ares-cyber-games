@@ -72,11 +72,11 @@ resolved plays the night forward against what you relied on.
 - Tests prove the shortcuts lose: restart and declare, roll back alone, revoke before repair,
   and 200 runs of pulling switches without reading anything.
 
-**Quick rounds** (`stillgreen.html?quick`, or the button on the opening screen) are the same
-habits in one-minute rounds: a shift is five small incidents drawn from eight, each with a green
-wall, five or six sources marked observed, reported or inferred, and a panel of switches. Pulling
-evidence takes seconds off the minute, the blunt switches are always there, the right one is
-earned by something observed, and the call is scored on what supports it. Nothing is scored on
+**Quick rounds** (`stillgreen.html?quick`, or the button on the opening screen) start with an untimed
+guided certificate incident, followed by four one-minute incidents drawn from the remaining seven.
+In the one-minute incidents, pulling evidence takes seconds off the minute, the blunt switches are
+always there, the right one is earned by something observed, and the call is scored on what supports
+it. Nothing is scored on
 speed, and the running clock can be turned off. Code in `src/stillgreen/quick/` (`engine.ts`
 rules and scoring, `rounds.ts` content, `Quick.tsx` screen), tests in
 `tests/stillgreen-quick.test.ts`.

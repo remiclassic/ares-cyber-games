@@ -11,12 +11,12 @@ export const KIND: Record<Kind, { word: string; mark: string; hint: string }> = 
 };
 
 export const STATIONS = [
-  { id: "wall", key: "1", name: "The wall", sub: "What users see, and what the tiles say" },
-  { id: "records", key: "2", name: "Records", sub: "Logs, tickets, release notes" },
-  { id: "voices", key: "3", name: "The glass", sub: "People, and what they believe" },
-  { id: "bench", key: "4", name: "Workbench", sub: "The app servers, read-only" },
-  { id: "table", key: "5", name: "The table", sub: "Evidence, theories, the statement" },
-  { id: "panel", key: "6", name: "The panel", sub: "Switches, and what they risk" },
+  { id: "wall", key: "1", name: "The wall", sub: "Check the dashboard" },
+  { id: "records", key: "2", name: "Records", sub: "Check logs and tickets" },
+  { id: "voices", key: "3", name: "The glass", sub: "Talk to the team" },
+  { id: "bench", key: "4", name: "Workbench", sub: "Inspect the app servers" },
+  { id: "table", key: "5", name: "The table", sub: "Review evidence" },
+  { id: "panel", key: "6", name: "The panel", sub: "Apply fixes" },
 ] as const;
 
 export function personName(id: Speaker): string {
