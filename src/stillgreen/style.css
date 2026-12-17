@@ -363,6 +363,7 @@ button.sg-tag.is-waiting { border-color:#ffcc74; color:#ffdd8a }
 /* ---------- quick rounds: one incident a minute ---------- */
 .sg-btn-short { margin-right: auto; }
 .sgq .sg-left { justify-content: flex-end; }
+.sgq > [inert] { visibility: hidden; }
 .sgq-brief { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--slate); backdrop-filter: blur(10px); }
 .sgq-situation { font-size: 1.08rem; line-height: 1.4; }
 .sg-room .sgq-brief .sg-flatwall { display: none; }

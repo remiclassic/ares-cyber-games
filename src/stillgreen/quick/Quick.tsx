@@ -34,12 +34,12 @@ function writeSaved(value: Saved): void {
 }
 
 type Done = { round: Round; s: State; sc: Score };
-type Phase = "intro" | "brief" | "play" | "result" | "summary";
+type Phase = "intro" | "tutorial" | "brief" | "play" | "result" | "summary";
 
 const SWITCH_KEYS = ["q", "w", "e", "r", "t"];
 const tone = (id: Score["outcome"]) => (id === "clean" ? "good" : id === "unexplained" || id === "scars" ? "part" : "bad");
 const seconds = (ms: number) => Math.ceil(ms / 1000);
-const clockFace = (ms: number) => `0:${String(Math.min(59, seconds(ms))).padStart(2, "0")}`;
+const clockFace = (ms: number) => seconds(ms) === 60 ? "1:00" : `0:${String(seconds(ms)).padStart(2, "0")}`;
 
 function roomView(round: Round, dawn: boolean): RoomView {
   const [h, m] = round.clock.split(":").map(Number);
@@ -61,6 +61,74 @@ function useDialogFocus(key: unknown) {
     ref.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
   }, [key]);
   return ref;
+}
+
+function QuickTutorial({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
+  const [stage, setStage] = useState<"evidence" | "switch" | "cause" | "call" | "done">("evidence");
+  const ref = useDialogFocus(stage);
+  return (
+    <div className="sg-overlay" ref={ref}>
+      <div
+        className="sg-dialog sgq-briefing"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sgq-tutorial-title"
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+          const key = e.key.toLowerCase();
+          if (stage === "evidence" && key === "1") setStage("switch");
+          else if (stage === "switch" && key === "q") setStage("cause");
+          else if (stage === "call" && key === "c") setStage("done");
+        }}
+      >
+        <p className="sg-kicker">Practice · Timer off</p>
+        <h2 id="sgq-tutorial-title">Try the controls</h2>
+        <p>The dashboard is green, but the training kiosk keeps signing people out.</p>
+        <ol className="sgq-steps">
+          <li>
+            <strong>Pull evidence</strong>
+            {stage === "evidence" ? (
+              <>
+                <p>Open the kiosk log. In a real round, the cost shown comes off your minute.</p>
+                <button className="sg-btn sgq-source" data-autofocus onClick={() => setStage("switch")}>
+                  <kbd>1</kbd><KindTag kind="observed" /><span>Kiosk log</span><span className="sg-cost">−8 s</span>
+                </button>
+              </>
+            ) : <p>The kiosk is using an expired training profile. This evidence unlocked a targeted switch.</p>}
+          </li>
+          <li>
+            <strong>Flip a switch</strong>
+            {stage === "evidence" && <p>Gather evidence to unlock the switch.</p>}
+            {stage === "switch" && (
+              <button className="sg-btn sgq-switch is-earned" data-autofocus onClick={() => setStage("cause")}>
+                <kbd>Q</kbd><span>Restore the current profile <em>Earned by: Kiosk log</em></span>
+              </button>
+            )}
+            {stage !== "evidence" && stage !== "switch" && <p>Profile restored. Test sign-in succeeded.</p>}
+          </li>
+          <li>
+            <strong>Make the call</strong>
+            {(stage === "evidence" || stage === "switch") && <p>Choose what the evidence supports, then call it resolved.</p>}
+            {(stage === "cause" || stage === "call") && (
+              <div className="sgq-call">
+                <button className={`sg-btn${stage === "call" ? " is-on" : ""}`} aria-pressed={stage === "call"} data-autofocus={stage === "cause" ? "" : undefined} onClick={() => setStage("call")}>
+                  The kiosk was using an expired profile
+                </button>
+                <button className="sg-btn sg-btn-danger sgq-callit" disabled={stage !== "call"} data-autofocus={stage === "call" ? "" : undefined} onClick={() => setStage("done")}>
+                  <kbd>C</kbd> Call it resolved
+                </button>
+              </div>
+            )}
+            {stage === "done" && <p role="status">Practice resolved. Your call cites the log and the targeted fix restored sign-in.</p>}
+          </li>
+        </ol>
+        <div className="sg-actions">
+          <button className="sg-btn" onClick={onBack}>Back to intro</button>
+          {stage === "done" && <button className="sg-btn sg-btn-primary" data-autofocus onClick={onContinue}>Continue to round 1</button>}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function Parts({ sc }: { sc: Score }) {
@@ -357,6 +425,10 @@ export function Quick({ onFull }: { onFull: () => void }) {
     clear();
     setPhase("play");
   };
+  const startShift = () => {
+    post("started", { seed });
+    setPhase("brief");
+  };
   const next = () => {
     if (index + 1 < SHIFT_ROUNDS) {
       clear();
@@ -435,7 +507,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
       {mode === "room" && <canvas ref={canvasRef} className="sg-canvas" aria-hidden="true" />}
       {mode === "room" && <div ref={labelsRef} className="sg-labels" aria-hidden="true" />}
 
-      <header className="sg-top">
+      <header className="sg-top" inert={phase === "tutorial"}>
         <div className="sg-brand">
           <p>
             <b>Project Ares</b> / Quick rounds
@@ -469,7 +541,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
         </div>
       </header>
 
-      <div className="sg-left">
+      <div className="sg-left" inert={phase === "tutorial"}>
         <div className="sgq-brief" aria-label="The situation">
           <p className="sg-kicker">
             {round.clock} · {round.title}
@@ -485,7 +557,7 @@ export function Quick({ onFull }: { onFull: () => void }) {
         </div>
       </div>
 
-      <section className="sg-paper sgq-paper" ref={paperRef} aria-label="This round" key={`${seed}:${index}`}>
+      <section className="sg-paper sgq-paper" ref={paperRef} aria-label="This round" key={`${seed}:${index}`} inert={phase === "tutorial"}>
         <header className={`sgq-clock${frac <= 1 / 6 ? " is-low" : frac <= 1 / 3 ? " is-mid" : ""}`}>
           <div>
             <h2 tabIndex={-1}>{round.title}</h2>
@@ -620,18 +692,17 @@ export function Quick({ onFull }: { onFull: () => void }) {
               <button
                 className="sg-btn sg-btn-primary"
                 data-autofocus
-                onClick={() => {
-                  post("started", { seed });
-                  setPhase("brief");
-                }}
+                onClick={() => setPhase("tutorial")}
               >
-                Start the shift
+                Try the tutorial
               </button>
+              <button className="sg-btn" onClick={startShift}>Skip tutorial</button>
             </div>
             <p className="sg-fine">Prototype. Tidewell, its staff and its customers are fictional. Content to be reviewed with incident responders.</p>
           </div>
         </div>
       )}
+      {phase === "tutorial" && <QuickTutorial onBack={() => setPhase("intro")} onContinue={startShift} />}
       {phase === "brief" && (
         <div className="sg-overlay" ref={briefRef}>
           <div className="sg-dialog sgq-briefing" role="dialog" aria-modal="true" aria-labelledby="sgq-brief-title">
