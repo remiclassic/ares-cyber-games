@@ -1,0 +1,1 @@
+var i=Object.defineProperty;var u=(r,e,t)=>e in r?i(r,e,{enumerable:!0,configurable:!0,writable:!0,value:t}):r[e]=t;var s=(r,e,t)=>u(r,typeof e!="symbol"?e+"":e,t);class d{constructor(){s(this,"due",0);s(this,"rate",0)}ready(e,t){const a=1e3/t;return(t!==this.rate||e-this.due>=a)&&(this.rate=t,this.due=e),e+.5<this.due?!1:(this.due+=a,!0)}reset(){this.rate=0}}export{d as F};
